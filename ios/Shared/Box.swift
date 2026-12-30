@@ -198,16 +198,12 @@ enum Box {
     }
 
     private static func pads(_ root: URL) -> [URL] {
-        func names(_ dir: URL) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted() }
         var out: [URL] = []
-        for year in names(root) where year.first.map({ ("0"..."9").contains($0) }) == true {
+        for year in listing(root) where year.first.map({ ("0"..."9").contains($0) }) == true {
             let parent = root.appendingPathComponent(year)
-            for folder in names(parent) {
+            for folder in listing(parent) {
                 let dir = parent.appendingPathComponent(folder)
-                let inside = names(dir)
-                if inside.contains("sprintpad.md") || inside.contains(".sprintpad.md.icloud") {
-                    out.append(dir.appendingPathComponent("sprintpad.md"))
-                }
+                if listing(dir).contains("sprintpad.md") { out.append(dir.appendingPathComponent("sprintpad.md")) }
             }
         }
         return out
@@ -251,23 +247,22 @@ enum Box {
         return text
     }
 
-    private static func write(_ text: String, to url: URL) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    private static func coordinate(_ url: URL, _ options: NSFileCoordinator.WritingOptions, _ body: (URL) throws -> Void) throws {
         var failure: NSError?
         var thrown: Error?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &failure) { at in
-            do { try text.write(to: at, atomically: true, encoding: .utf8) } catch { thrown = error }
+        NSFileCoordinator().coordinate(writingItemAt: url, options: options, error: &failure) { at in
+            do { try body(at) } catch { thrown = error }
         }
         if let error = thrown ?? failure { throw error }
     }
 
+    private static func write(_ text: String, to url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try coordinate(url, .forReplacing) { try text.write(to: $0, atomically: true, encoding: .utf8) }
+    }
+
     private static func remove(_ url: URL) throws {
-        var failure: NSError?
-        var thrown: Error?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &failure) { at in
-            do { try FileManager.default.removeItem(at: at) } catch { thrown = error }
-        }
-        if let error = thrown ?? failure { throw error }
+        try coordinate(url, .forDeleting) { try FileManager.default.removeItem(at: $0) }
     }
 
     private static func files(_ root: URL, _ pad: String) throws -> Pad.Files {

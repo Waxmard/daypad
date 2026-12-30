@@ -417,8 +417,7 @@ struct TodayView: View {
     }
 
     private var sheetGroups: [Snapshot.Group] {
-        if case .ready(let snapshot) = state { return snapshot.groups }
-        return [Snapshot.Group(name: "Personal", sections: [Snapshot.Section(name: "Errands", tasks: [])])]
+        snapshot?.groups ?? [Snapshot.Group(name: "Personal", sections: [Snapshot.Section(name: "Errands", tasks: [])])]
     }
 
     private func kids(_ label: String, on spot: Day.Spot?) -> [Snapshot.Item] {

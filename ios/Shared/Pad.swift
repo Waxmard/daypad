@@ -241,18 +241,13 @@ enum Pad {
     private static func addSubtask(_ text: String, _ parent: String, _ task: String, _ last: Bool) throws -> String {
         let item = squeeze(task)
         var lines = split(text)
-        for (head, stop) in try sections(lines, block(lines)) {
-            let name = nameTag(lines[head]).name
-            let rows = tasks(lines, head, stop)
-            guard let n = rows.firstIndex(where: { labelOf(name, $0.task) == parent }) else { continue }
-            let top = rows[n]
-            if !under(rows, n).contains(where: { $0.task.depth == top.task.depth + 1 && $0.task.text.lowercased() == item.lowercased() }) {
-                let at = last ? rows[n + under(rows, n).count].line + 1 : top.line + 1
-                lines.insert("\(indent(lines[top.line]))  - [ ] \(item)", at: at)
-            }
-            return lines.joined(separator: "\n")
+        guard let (_, rows, n) = try locate(lines, parent) else { throw Failure() }
+        let top = rows[n]
+        if !under(rows, n).contains(where: { $0.task.depth == top.task.depth + 1 && $0.task.text.lowercased() == item.lowercased() }) {
+            let at = last ? rows[n + under(rows, n).count].line + 1 : top.line + 1
+            lines.insert("\(indent(lines[top.line]))  - [ ] \(item)", at: at)
         }
-        throw Failure()
+        return lines.joined(separator: "\n")
     }
 
     private static func flip(_ lines: inout [String], _ i: Int, _ done: Bool) {
@@ -261,15 +256,18 @@ enum Pad {
         lines[i].replaceSubrange(k...k, with: done ? "x" : " ")
     }
 
-    private static func span(_ lines: [String], _ label: String) throws -> Span? {
+    private static func locate(_ lines: [String], _ label: String) throws -> (name: String, rows: [Row], n: Int)? {
         for (head, stop) in try sections(lines, block(lines)) {
             let name = nameTag(lines[head]).name
             let rows = tasks(lines, head, stop)
-            if let n = rows.firstIndex(where: { labelOf(name, $0.task) == label }) {
-                return (rows[n].line, rows[n + under(rows, n).count].line + 1, name)
-            }
+            if let n = rows.firstIndex(where: { labelOf(name, $0.task) == label }) { return (name, rows, n) }
         }
         return nil
+    }
+
+    private static func span(_ lines: [String], _ label: String) throws -> Span? {
+        guard let (name, rows, n) = try locate(lines, label) else { return nil }
+        return (rows[n].line, rows[n + under(rows, n).count].line + 1, name)
     }
 
     private static func renameTask(_ text: String, _ args: [String]) throws -> String {
@@ -324,18 +322,12 @@ enum Pad {
     private static func promoteTasks(_ text: String, _ args: [String]) throws -> String {
         var lines = split(text)
         for label in args {
-            for (head, stop) in try sections(lines, block(lines)) {
-                let name = nameTag(lines[head]).name
-                let rows = tasks(lines, head, stop)
-                guard let n = rows.firstIndex(where: { labelOf(name, $0.task) == label }) else { continue }
-                if let up = rows[..<n].lastIndex(where: { $0.task.depth < rows[n].task.depth }) {
-                    let last = rows[up + under(rows, up).count].line + 1
-                    let lead = indent(lines[rows[up].line])
-                    let part = cut(&lines, rows[n].line, rows[n + under(rows, n).count].line + 1).map { lead + $0 }
-                    lines.insert(contentsOf: part, at: last - part.count)
-                }
-                break
-            }
+            guard let (_, rows, n) = try locate(lines, label),
+                  let up = rows[..<n].lastIndex(where: { $0.task.depth < rows[n].task.depth }) else { continue }
+            let last = rows[up + under(rows, up).count].line + 1
+            let lead = indent(lines[rows[up].line])
+            let part = cut(&lines, rows[n].line, rows[n + under(rows, n).count].line + 1).map { lead + $0 }
+            lines.insert(contentsOf: part, at: last - part.count)
         }
         return lines.joined(separator: "\n")
     }
