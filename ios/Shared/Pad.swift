@@ -162,6 +162,12 @@ enum Pad {
         var errorDescription: String? { "\"\(task)\" is already in \(home)." }
     }
 
+    struct Benched: LocalizedError {
+        let task: String
+        let section: String
+        var errorDescription: String? { "\"\(task)\" is already on the bench in \(section)." }
+    }
+
     struct Lost: LocalizedError {
         let task: String
         var errorDescription: String? { "\"\(task)\" was changed or deleted elsewhere." }

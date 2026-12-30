@@ -123,6 +123,16 @@ enum Box {
         return Pad.seed(copies(of: pad).compactMap(read).reduce(text, Pad.merge), on: now)
     }
 
+    static func refuseBenched(_ task: String, in section: String, root: URL? = root()) throws {
+        guard let root else { throw CocoaError(.fileNoSuchFile) }
+        lock.lock()
+        defer { lock.unlock() }
+        let bench = try files(root, "").bench
+        if (try? Pad.addTask(bench, task, to: section))?.changed == false {
+            throw Pad.Benched(task: task, section: section)
+        }
+    }
+
     static func edit(root: URL, now: Date = .now, _ change: (String) throws -> String) throws {
         lock.lock()
         defer { lock.unlock() }

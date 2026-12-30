@@ -23,6 +23,7 @@ func run(_ cmd: String, _ rest: [String], in root: URL) throws -> String {
         try Box.edit(root: root) { text in
             let (section, task) = try Pad.route(text, rest[0])
             let (new, changed) = try Pad.addTask(text, task, to: section)
+            if changed { try Box.refuseBenched(task, in: section, root: root) }
             out = "\(changed ? "added" : "already there"): \(section) <- \(task)"
             return new
         }

@@ -29,6 +29,7 @@ The folder is hidden in Finder and the Files app. Edit in the apps, and use `pad
 - **Tasks, sections and lists on the Mac:** edits save about a second after you stop typing, and when you leave the page, switch apps or quit. The app merges them with any change made to the file in the meantime. If both changed the same line, it keeps both versions. If the section is gone from the file, the app saves nothing and shows an error. Empty tasks are not saved.
 - **Typing in Done on the Mac:** the task is saved when you press Return or Escape, click away or quit. If another device renames or deletes the task while you type, the app saves nothing and shows an error with your text.
 - **Past days:** an edit in Done changes only that day's block, in the month file it came from. Copies of the task in other days stay as they are. If the file changed so that the day is no longer where the app read it, the app saves nothing and shows an error.
+- **Benched tasks:** adding a task that is already on its section's bench saves nothing and shows an error, in the apps and in `pad add`.
 - **Case:** new tasks keep the letters you typed. Duplicate checks ignore case.
 
 ## Install the iPhone app

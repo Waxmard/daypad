@@ -130,10 +130,14 @@ struct AddSheet: View {
     private func add() {
         guard !trimmed.isEmpty else { return }
         let request = parent.isEmpty ? Request.add(trimmed, to: section, last: last) : Request.sub(trimmed, under: parent, last: last)
-        let twin = Pad.Twin(task: squeeze(trimmed), home: parents.first { $0.label == parent }?.text ?? section)
+        let task = squeeze(trimmed), home = parent.isEmpty ? section : nil
+        let twin = Pad.Twin(task: task, home: parents.first { $0.label == parent }?.text ?? section)
         Task {
             do {
-                try await Task.detached { _ = try Box.send(request, lost: twin) }.value
+                try await Task.detached {
+                    if let home { try Box.refuseBenched(task, in: home) }
+                    _ = try Box.send(request, lost: twin)
+                }.value
                 if !list { lastParent = parent }
                 if Theme.touch {
                     addsLast = ((last ? [section] : []) + lows.filter { $0 != section }).joined(separator: "\n")

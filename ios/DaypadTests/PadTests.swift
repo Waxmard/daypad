@@ -934,6 +934,19 @@ struct BoxTests {
         #expect(text(pad, in: root)?.contains("- [ ] eggs\n") == true)
     }
 
+    @Test func addingABenchedTaskIsRefused() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Box.refuseBenched("Call Bob", in: "Errands", root: root)
+        try put("# Bench\n\n## Errands #personal\n- [ ] Call Bob\n  - [ ] number\n", "bench.md", in: root)
+        #expect(throws: Pad.Benched.self) { try Box.refuseBenched("call bob", in: "errands", root: root) }
+        try Box.refuseBenched("number", in: "Errands", root: root)
+        try Box.refuseBenched("Call Bob", in: "Work", root: root)
+        try put("", ".bench.md.icloud", in: root)
+        try FileManager.default.removeItem(at: root.appendingPathComponent("bench.md"))
+        #expect(throws: CocoaError.self) { try Box.refuseBenched("Call Bob", in: "Errands", root: root) }
+    }
+
     @Test func editingAMissingTaskThrowsAndSavesNothing() throws {
         let root = try folder()
         defer { try? FileManager.default.removeItem(at: root) }
