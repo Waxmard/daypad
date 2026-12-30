@@ -10,7 +10,6 @@ struct AddSheet: View {
     @State private var section: String
     @State private var error: String?
     @State private var parent = ""
-    @AppStorage("recentSections") private var recents = ""
     @AppStorage("lastParent") private var lastParent = ""
     @State private var last = false
     @AppStorage("addsLast") private var addsLast = ""
@@ -22,22 +21,19 @@ struct AddSheet: View {
         self.list = list
         self.feel = feel
         let names = Set(groups.flatMap(\.sections).map(\.name))
-        let stored = UserDefaults.standard.string(forKey: "recentSections") ?? ""
-        let recent = stored.split(separator: "\n").map(String.init).first { names.contains($0) }
+        let recent = byEdit(groups.flatMap(\.sections)).first?.name
         fixed = list || (section.map(names.contains) ?? false)
         let start = (fixed ? section : nil) ?? recent ?? "Errands"
         _section = State(initialValue: start)
         _last = State(initialValue: Theme.touch ? lows.contains(start) : list)
     }
 
-    private var history: [String] { recents.split(separator: "\n").map(String.init) }
-
     private var lows: [String] { addsLast.split(separator: "\n").map(String.init) }
 
     private var sections: [Snapshot.Section] {
         var seen = Set<String>()
         let all = groups.flatMap(\.sections).filter { seen.insert($0.name).inserted }
-        return ranked(ranked(all, prefs.sectionOrder ?? [], by: \.name), history, by: \.name)
+        return byEdit(ranked(all, prefs.sectionOrder ?? [], by: \.name))
     }
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -134,14 +130,15 @@ struct AddSheet: View {
     private func add() {
         guard !trimmed.isEmpty else { return }
         let request = parent.isEmpty ? Request.add(trimmed, to: section, last: last) : Request.sub(trimmed, under: parent, last: last)
-        let twin = Pad.Twin(task: squeeze(trimmed), home: parents.first { $0.label == parent }?.text ?? section)
+        let task = squeeze(trimmed), home = parent.isEmpty ? section : nil
+        let twin = Pad.Twin(task: task, home: parents.first { $0.label == parent }?.text ?? section)
         Task {
             do {
-                try await Task.detached { _ = try Box.send(request, lost: twin) }.value
-                if !list {
-                    recents = remember(section, in: history).joined(separator: "\n")
-                    lastParent = parent
-                }
+                try await Task.detached {
+                    if let home { try Box.refuseBenched(task, in: home) }
+                    _ = try Box.send(request, lost: twin)
+                }.value
+                if !list { lastParent = parent }
                 if Theme.touch {
                     addsLast = ((last ? [section] : []) + lows.filter { $0 != section }).joined(separator: "\n")
                 }

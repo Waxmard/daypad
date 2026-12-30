@@ -26,8 +26,6 @@ struct TodayView: View {
     @AppStorage("groupFilter") private var groupFilter = ""
     @State private var helping = false
     #endif
-    @AppStorage("sortsByOpened") private var recent = false
-    @AppStorage("editedSections") private var edited = ""
     @State private var prefs = Prefs()
     @State private var settled = false
     @State private var saving = 0
@@ -49,9 +47,7 @@ struct TodayView: View {
     @Bindable private var router = Router.shared
     @Environment(\.scenePhase) private var scenePhase
 
-    private var order: [String] {
-        (recent ? edited.split(separator: "\n").map(String.init) : []) + (prefs.sectionOrder ?? [])
-    }
+    private var order: [String] { snapshot?.order(prefs) ?? [] }
 
     private var live: Bool {
         #if os(macOS)
@@ -111,6 +107,7 @@ struct TodayView: View {
             #endif
             #if !os(macOS)
             .onChange(of: tab, initial: true) { _, new in if new == "sections" { tab = "next" } }
+            .onChange(of: snapshot?.day) { dropOldFolds() }
             .onChange(of: snapshot?.list(page)?.name, initial: true) { _, name in
                 guard let name else { return }
                 listPage = name
@@ -215,7 +212,7 @@ struct TodayView: View {
                 Tab("Tasks", systemImage: "square.grid.2x2", value: "next") {
                     NavigationStack(path: path($page)) {
                         TasksPage(day: snapshot.day, sections: ranked(snapshot.sections(in: snapshot.scope(prefs.sectionsFilter)), order, by: \.name),
-                                  toggle: { toggle($0) }, open: { page = $0 }, move: recent ? nil : arrange,
+                                  toggle: { toggle($0) }, open: { page = $0 }, move: prefs.sortsByEdited == true ? nil : arrange,
                                   group: { group($0, snapshot) }, update: update, show: show)
                             .clears(snapshot.sections(in: []).filter { $0.openCount == 0 && !$0.tasks.isEmpty }.map(\.name))
                             .navigationDestination(for: String.self) { sectionPage($0, snapshot) }
@@ -318,7 +315,7 @@ struct TodayView: View {
 
     private func main(_ snapshot: Snapshot) -> some View {
         MainView(snapshot: snapshot, scope: scope, selection: selection, filter: filter, order: order,
-                 arrange: recent ? nil : arrange, create: { creating = true }) {
+                 arrange: prefs.sortsByEdited == true ? nil : arrange, update: update, create: { creating = true }) {
             Group {
                 switch selection.wrappedValue {
                 case "next": BoardView(snapshot: snapshot, scope: scope, group: { group($0, snapshot) }, update: update)
@@ -386,7 +383,7 @@ struct TodayView: View {
         let total = sections.reduce(0) { $0 + $1.tasks.filter { $0.depth == 0 }.count }
         let summary = sections.isEmpty ? "No lists yet"
             : "\(total) \(total == 1 ? "item" : "items") in \(sections.count) \(sections.count == 1 ? "list" : "lists")"
-        return SectionGrid(sections: sections, summary: summary, open: { listPage = $0 }, move: recent ? nil : arrange,
+        return SectionGrid(sections: sections, summary: summary, open: { listPage = $0 }, move: prefs.sortsByEdited == true ? nil : arrange,
                            group: { _ in nil }, update: update) { section, step in
             SectionTile(section: section, step: step)
         }
@@ -420,8 +417,7 @@ struct TodayView: View {
     }
 
     private var sheetGroups: [Snapshot.Group] {
-        if case .ready(let snapshot) = state { return snapshot.groups }
-        return [Snapshot.Group(name: "Personal", sections: [Snapshot.Section(name: "Errands", tasks: [])])]
+        snapshot?.groups ?? [Snapshot.Group(name: "Personal", sections: [Snapshot.Section(name: "Errands", tasks: [])])]
     }
 
     private func kids(_ label: String, on spot: Day.Spot?) -> [Snapshot.Item] {
@@ -611,4 +607,11 @@ struct TodayView: View {
     private func loadHistory() async {
         history = await Task.detached { Box.history(open: !Theme.touch) }.value
     }
+
+    #if !os(macOS)
+    private func dropOldFolds() {
+        guard let snapshot else { return }
+        router.folded.formIntersection((snapshot.tiles(in: []) + (snapshot.bench ?? [])).flatMap { $0.tasks.map(\.label) })
+    }
+    #endif
 }

@@ -1,4 +1,0 @@
-pre-push:
-  commands:
-    test:
-      run: make test

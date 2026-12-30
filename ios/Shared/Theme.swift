@@ -38,7 +38,7 @@ enum Theme {
     static let surface = Color(uiColor: .secondarySystemBackground)
     static let row = surface
     static let fg = dynamic(0x100F0F, 0xCECDC3)
-    static let muted = dynamic(0x6F6E69, 0x878580)
+    static let muted = dynamic(0x6F6E69, 0x9A9892)
     static let hues = [
         dynamic(0xAF3029, 0xD14D41), dynamic(0xBC5215, 0xDA702C), dynamic(0xAD8301, 0xD0A215),
         dynamic(0x66800B, 0x879A39), dynamic(0x24837B, 0x3AA99F), dynamic(0x205EA6, 0x4385BE),

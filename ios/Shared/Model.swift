@@ -65,6 +65,7 @@ struct Prefs: Codable, Equatable, Sendable {
     var benchHidden: [String]?
     var board: [String: String]?
     var shown: [String: Int]?
+    var sortsByEdited: Bool?
 
     enum Place: String, CaseIterable { case left, main, hidden }
 
@@ -140,21 +141,21 @@ func squeeze(_ s: String) -> String {
 
 func djb2(_ s: String) -> UInt { s.utf8.reduce(UInt(5381)) { $0 &* 33 &+ UInt($1) } }
 
-func remember(_ name: String, in history: [String], max: Int = 20) -> [String] {
-    Array(([name] + history.filter { $0 != name }).prefix(max))
-}
-
 extension Snapshot.Section {
     var lines: String { tasks.map { "\($0.depth)|\($0.done)|\($0.text)" }.joined(separator: "\n") }
 }
 
-func touched(_ old: Snapshot, _ new: Snapshot) -> [String] {
-    func lines(_ snapshot: Snapshot) -> [String: [String]] {
-        let all = snapshot.groups.flatMap(\.sections) + (snapshot.bench ?? []) + (snapshot.lists ?? [])
+extension Snapshot {
+    var hashes: [String: Int] {
+        let all = groups.flatMap(\.sections) + (bench ?? []) + (lists ?? [])
         return Dictionary(all.map { ($0.name.lowercased(), [$0.lines]) }, uniquingKeysWith: +)
+            .mapValues { Int(truncatingIfNeeded: djb2($0.joined(separator: "\n\n"))) }
     }
-    let was = lines(old), now = lines(new)
-    return new.tiles(in: []).map(\.name).filter { was[$0.lowercased()] != now[$0.lowercased()] }
+
+    func order(_ prefs: Prefs) -> [String] {
+        let mine = ranked(tiles(in: []), prefs.sectionOrder ?? [], by: \.name)
+        return (prefs.sortsByEdited == true ? byEdit(mine) : mine).map(\.name)
+    }
 }
 
 func linked(_ url: URL) -> String? {
@@ -171,6 +172,12 @@ func ranked<T>(_ items: [T], _ order: [String], by key: (T) -> String) -> [T] {
     let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
     return items.enumerated()
         .sorted { (rank[key($0.element)] ?? .max, $0.offset) < (rank[key($1.element)] ?? .max, $1.offset) }
+        .map(\.element)
+}
+
+func byEdit(_ sections: [Snapshot.Section]) -> [Snapshot.Section] {
+    sections.enumerated()
+        .sorted { (-($0.element.edited ?? 0), $0.offset) < (-($1.element.edited ?? 0), $1.offset) }
         .map(\.element)
 }
 

@@ -9,7 +9,6 @@ struct PadTests {
     - [ ] mac script
       - [ ] sub
       - [x] done sub
-    note line
     ## Work stuff #work
     - [x] shipped
     - [ ] review
@@ -43,7 +42,7 @@ struct PadTests {
 
     @Test func seedCarriesOpenTasksIntoANewDay() {
         let new = Pad.seed(pad, on: on(2026, 12, 4))
-        #expect(new == "# Dec 4\n## Daypad #personal\n- [ ] mac script\n  - [ ] sub\nnote line\n## Work stuff #work\n- [ ] review\n## Plain\n- [ ] p\n\n" + pad)
+        #expect(new == "# Dec 4\n## Daypad #personal\n- [ ] mac script\n  - [ ] sub\n## Work stuff #work\n- [ ] review\n## Plain\n- [ ] p\n\n" + pad)
         #expect(Pad.seed(new, on: on(2026, 12, 4)) == new)
         #expect(Pad.seed(pad, on: on(2026, 12, 3)) == pad)
         let nested = "# D\n## S\n- [x] a\n  - [x] b\n    - [ ] c\n  - [x] d\n- [x] e\n  - [x] f\n## T\n- [x] g\n"
@@ -71,7 +70,7 @@ struct PadTests {
     @Test func addTaskLandsFirstAndKeepsTheOldBlock() throws {
         let new = try Pad.addTask(pad, "x", to: "daypad")
         #expect(new.changed)
-        #expect(new.text.contains("## Daypad #personal\n- [ ] x\n- [ ] mac script\n  - [ ] sub\n  - [x] done sub\nnote line\n"))
+        #expect(new.text.contains("## Daypad #personal\n- [ ] x\n- [ ] mac script\n  - [ ] sub\n  - [x] done sub\n"))
         #expect(new.text.hasSuffix(old))
         let mixed = "# D\n## S\n- [x] a\n- [x] b\n  - [ ] c\n- [ ] d\n"
         let landed = try Pad.addTask(mixed, "n", to: "s").text
@@ -218,14 +217,14 @@ struct PadTests {
         #expect(renamed.contains("- [ ] Mac Script v2\n  - [ ] sub\n"))
         #expect(try Pad.labels(renamed)["sub (Daypad › Mac Script v2)"] != nil)
         let kid = run("rename\ndone sub (Daypad › mac script)\nfinished\n").pad
-        #expect(kid.contains("  - [x] finished\nnote line\n"))
+        #expect(kid.contains("  - [x] finished\n"))
         #expect(run("rename\ngone (Daypad)\nx\n").pad == pad)
         #expect(run("rename\nmac script (Daypad)\n").pad == pad)
         let removed = run("rm\nmac script (Daypad)\nreview (Work stuff)\ngone (Plain)\n").pad
-        #expect(removed.hasPrefix("# Dec 3\n## Daypad #personal\nnote line\n## Work stuff #work\n- [x] shipped\n## Plain\n"))
+        #expect(removed.hasPrefix("# Dec 3\n## Daypad #personal\n## Work stuff #work\n- [x] shipped\n## Plain\n"))
         let moved = run("move\nmac script (Daypad)\nwork STUFF\n").pad
         #expect(moved.hasPrefix(
-            "# Dec 3\n## Daypad #personal\nnote line\n## Work stuff #work\n"
+            "# Dec 3\n## Daypad #personal\n## Work stuff #work\n"
                 + "- [x] shipped\n- [ ] review\n- [ ] mac script\n  - [ ] sub\n  - [x] done sub\n"
                 + "## Plain\n"
         ))
@@ -253,8 +252,8 @@ struct PadTests {
         #expect(run("promote\nu (S)\ngone (S › t)\n", text).pad == text)
         #expect(run("promote\n", text).pad == text)
         let got = run("tick\nmac script (Daypad)\n\u{1E}\npromote\nsub (Daypad › mac script)\n").pad
-        #expect(got.contains("- [x] mac script\n  - [x] done sub\n- [ ] sub\nnote line\n"))
-        #expect(Pad.seed(got, on: on(2026, 12, 4)).hasPrefix("# Dec 4\n## Daypad #personal\n- [ ] sub\nnote line\n"))
+        #expect(got.contains("- [x] mac script\n  - [x] done sub\n- [ ] sub\n"))
+        #expect(Pad.seed(got, on: on(2026, 12, 4)).hasPrefix("# Dec 4\n## Daypad #personal\n- [ ] sub\n"))
         let shelf = "# Bench\n## S\n- [ ] p\n  - [ ] k\n"
         #expect(run("promote\nk (S › p)\n", bench: shelf).bench == "# Bench\n## S\n- [ ] p\n- [ ] k\n")
     }
@@ -281,7 +280,7 @@ struct PadTests {
     @Test func benchRequestsShelveAndRestoreTasks() {
         let first = run("bench\nmac script (Daypad)\ngone (Daypad)\n")
         let text = first.pad, bench = first.bench
-        #expect(text.hasPrefix("# Dec 3\n## Daypad #personal\nnote line\n## Work stuff #work\n"))
+        #expect(text.hasPrefix("# Dec 3\n## Daypad #personal\n## Work stuff #work\n"))
         #expect(bench == "# Bench\n\n## Daypad #personal\n- [ ] mac script\n  - [ ] sub\n  - [x] done sub\n")
         let more = run("bench\nreview (Work stuff)\np (Plain)\n", text, bench: bench).bench
         #expect(more == bench + "\n## Work stuff #work\n- [ ] review\n\n## Plain\n- [ ] p\n")
@@ -348,6 +347,7 @@ struct PadTests {
         let fallback = run("add\nGone\nx\n", lists: lists).pad
         #expect(fallback.contains("## Errands #personal\n- [ ] x\n"))
         #expect(Pad.boxed("# Lists\n## A\n- one\n  - two\n- [x] three\n") == "# Lists\n## A\n- [ ] one\n  - [ ] two\n- [x] three\n")
+        #expect(Pad.boxed("## A\n- [x] a\n  b\nc\n- d\n\n- [ ]\n") == "## A\n- [x] a\n  - [ ] b\n- [ ] c\n- [ ] d\n\n- [ ]\n")
         #expect(Pad.plain("## A\n- [ ] one\n- [x] two\n") == "## A\n- one\n- two\n")
     }
 
@@ -522,8 +522,8 @@ struct PadTests {
     }
 
     @Test func visibleHidesFinishedBlocksUnlessKept() {
-        let body = "- [x] a\n  - [x] k\n  more\nnote\n- [x] b\n  - [ ] open\n- [ ] c\n  - [x] sub\n- [x] d"
-        #expect(Pad.visible(body, keep: []) == "note\n- [x] b\n  - [ ] open\n- [ ] c\n  - [x] sub")
+        let body = "- [x] a\n  - [x] k\n- [x] b\n  - [ ] open\n- [ ] c\n  - [x] sub\n- [x] d"
+        #expect(Pad.visible(body, keep: []) == "- [x] b\n  - [ ] open\n- [ ] c\n  - [x] sub")
         #expect(Pad.visible(body, keep: ["a", "d"]) == body)
     }
 
@@ -628,6 +628,18 @@ struct BoxTests {
         #expect(text(pad, in: root) == started)
     }
 
+    @Test func loadTurnsPlainLinesIntoTasks() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let old = "\n# Dec 3\n\(d)- [x] b\nold\n"
+        try put("# Dec 4\n\(d)- [ ] a\n  why\nbuy stamps\n" + old, pad, in: root)
+        let boxed = "# Dec 4\n\(d)- [ ] a\n  - [ ] why\n- [ ] buy stamps\n" + old
+        _ = Box.load(writing: true, root: root, now: on(2026, 12, 4))
+        #expect(text(pad, in: root) == boxed)
+        _ = Box.load(writing: true, root: root, now: on(2026, 12, 4))
+        #expect(text(pad, in: root) == boxed)
+    }
+
     @Test func readOnlyLoadStartsTheDayInMemoryOnly() throws {
         let root = try folder()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -637,7 +649,7 @@ struct BoxTests {
         #expect(snapshot(state)?.day == "Dec 4")
         #expect(snapshot(state)?.groups.flatMap(\.sections).flatMap(\.tasks).map(\.text) == ["b"])
         #expect(text(pad, in: root) == before)
-        #expect(text("stamps.json", in: root) == nil)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("edits").path))
     }
 
     @Test func todayReadsAndEditWritesTheNewDay() throws {
@@ -761,6 +773,46 @@ struct BoxTests {
         #expect(stamps(Box.load(writing: true, root: root, now: t1)) == ["Errands": first, "Work": first])
         let state = try Box.send(Request.add("x", to: "Errands"), root: root, now: t2)
         #expect(stamps(state) == ["Errands": second, "Work": first])
+        let t3 = on(2026, 12, 4, second: 40), t4 = on(2026, 12, 4, second: 50)
+        _ = try Box.send(Request.section("Gym", kind: "list"), root: root, now: t2)
+        let listed = try Box.send(Request.add("Arms", to: "Gym"), root: root, now: t3)
+        #expect(snapshot(listed)?.lists?.first?.edited == Int(t3.timeIntervalSince1970))
+        let benched = try Box.send(Request.bench(["w (Work)"]), root: root, now: t4)
+        #expect(stamps(benched) == ["Errands": second, "Work": Int(t4.timeIntervalSince1970)])
+    }
+
+    @Test func aNewDayIsNotAnEdit() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try put("# Dec 4\n\(d)- [x] a\n- [ ] b\n", pad, in: root)
+        let t1 = on(2026, 12, 4), first = Int(t1.timeIntervalSince1970)
+        _ = Box.load(writing: true, root: root, now: t1)
+        for writing in [false, true, true] {
+            let state = Box.load(writing: writing, root: root, now: on(2026, 12, 5))
+            #expect(snapshot(state)?.day == "Dec 5")
+            #expect(stamps(state) == ["Errands": first])
+        }
+    }
+
+    @Test func anotherDevicesEditTimeWinsUntilTheNextEdit() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try put("# Dec 4\n\(d)- [ ] a\n", pad, in: root)
+        let edits = root.appendingPathComponent("edits"), away = root.appendingPathComponent("away.json")
+        func at(_ n: Int) -> Date { on(2026, 12, 4, second: n) }
+        func time(_ state: Box.State) -> Int? { stamps(state)["Errands"] }
+        func seconds(_ n: Int) -> Int { Int(at(n).timeIntervalSince1970) }
+        _ = Box.load(writing: true, root: root, now: at(1))
+        _ = try Box.send(Request.add("x", to: "Errands"), root: root, now: at(2))
+        let names = try FileManager.default.contentsOfDirectory(atPath: edits.path)
+        try #require(names.count == 1)
+        try FileManager.default.moveItem(at: edits.appendingPathComponent(names[0]), to: away)
+        #expect(time(Box.load(writing: true, root: root, now: at(3))) == seconds(3))
+        try FileManager.default.moveItem(at: away, to: edits.appendingPathComponent("phone.json"))
+        #expect(time(Box.load(writing: true, root: root, now: at(4))) == seconds(2))
+        _ = try Box.send(Request.rm(["x (Errands)"]), root: root, now: at(5))
+        #expect(time(try Box.send(Request.add("x", to: "Errands"), root: root, now: at(6))) == seconds(6))
+        #expect(time(Box.load(writing: true, root: root, now: at(7))) == seconds(6))
     }
 
     private func sync(
@@ -880,6 +932,19 @@ struct BoxTests {
         #expect(text(pad, in: root) == day)
         _ = try Box.send(Request.add("eggs", to: "Errands"), root: root, now: now, lost: twin)
         #expect(text(pad, in: root)?.contains("- [ ] eggs\n") == true)
+    }
+
+    @Test func addingABenchedTaskIsRefused() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Box.refuseBenched("Call Bob", in: "Errands", root: root)
+        try put("# Bench\n\n## Errands #personal\n- [ ] Call Bob\n  - [ ] number\n", "bench.md", in: root)
+        #expect(throws: Pad.Benched.self) { try Box.refuseBenched("call bob", in: "errands", root: root) }
+        try Box.refuseBenched("number", in: "Errands", root: root)
+        try Box.refuseBenched("Call Bob", in: "Work", root: root)
+        try put("", ".bench.md.icloud", in: root)
+        try FileManager.default.removeItem(at: root.appendingPathComponent("bench.md"))
+        #expect(throws: CocoaError.self) { try Box.refuseBenched("Call Bob", in: "Errands", root: root) }
     }
 
     @Test func editingAMissingTaskThrowsAndSavesNothing() throws {

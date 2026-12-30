@@ -46,7 +46,6 @@ enum Pad {
     private static let taskLine = try! Regex(#"^(\s*)- \[( |x)\] (.*)$"#, as: (Substring, Substring, Substring, Substring).self).dotMatchesNewlines()
     private static let tagTail = try! Regex(#"\s+#(work|personal|both)\s*$"#, as: (Substring, Substring).self)
     private static let hashtag = try! Regex(#"(.*\S)\s+#(\S+)$"#, as: (Substring, Substring, Substring).self)
-    private static let bulletLine = try! Regex(#"^([ \t]*)- (?!\[[ x]\] )"#, as: (Substring, Substring).self).anchorsMatchLineEndings()
     private static let boxedLine = try! Regex(#"^([ \t]*)- \[[ x]\] "#, as: (Substring, Substring).self).anchorsMatchLineEndings()
     private static let hollow = try! Regex(#"\s*-\s+(\[[ x]\]\s*)?"#)
 
@@ -163,6 +162,12 @@ enum Pad {
         var errorDescription: String? { "\"\(task)\" is already in \(home)." }
     }
 
+    struct Benched: LocalizedError {
+        let task: String
+        let section: String
+        var errorDescription: String? { "\"\(task)\" is already on the bench in \(section)." }
+    }
+
     struct Lost: LocalizedError {
         let task: String
         var errorDescription: String? { "\"\(task)\" was changed or deleted elsewhere." }
@@ -198,14 +203,12 @@ enum Pad {
     static func visible(_ body: String, keep: Set<String>) -> String {
         let lines = split(body)
         let rows = tasks(lines, -1, lines.count)
-        let tops = Set(rows.filter { $0.task.depth == 0 }.map { $0.line })
         var drop = Set<Int>()
         for n in rows.indices where rows[n].task.depth == 0 && rows[n].task.done && !keep.contains(rows[n].task.text) {
             let kids = under(rows, n)
             guard kids.allSatisfy({ $0.task.done }) else { continue }
             drop.insert(rows[n].line)
             drop.formUnion(kids.map { $0.line })
-            drop.formUnion((rows[n].line + 1..<lines.count).prefix { !indent(lines[$0]).isEmpty && !tops.contains($0) })
         }
         return lines.indices.filter { !drop.contains($0) }.map { lines[$0] }.joined(separator: "\n")
     }
@@ -238,18 +241,13 @@ enum Pad {
     private static func addSubtask(_ text: String, _ parent: String, _ task: String, _ last: Bool) throws -> String {
         let item = squeeze(task)
         var lines = split(text)
-        for (head, stop) in try sections(lines, block(lines)) {
-            let name = nameTag(lines[head]).name
-            let rows = tasks(lines, head, stop)
-            guard let n = rows.firstIndex(where: { labelOf(name, $0.task) == parent }) else { continue }
-            let top = rows[n]
-            if !under(rows, n).contains(where: { $0.task.depth == top.task.depth + 1 && $0.task.text.lowercased() == item.lowercased() }) {
-                let at = last ? rows[n + under(rows, n).count].line + 1 : top.line + 1
-                lines.insert("\(indent(lines[top.line]))  - [ ] \(item)", at: at)
-            }
-            return lines.joined(separator: "\n")
+        guard let (_, rows, n) = try locate(lines, parent) else { throw Failure() }
+        let top = rows[n]
+        if !under(rows, n).contains(where: { $0.task.depth == top.task.depth + 1 && $0.task.text.lowercased() == item.lowercased() }) {
+            let at = last ? rows[n + under(rows, n).count].line + 1 : top.line + 1
+            lines.insert("\(indent(lines[top.line]))  - [ ] \(item)", at: at)
         }
-        throw Failure()
+        return lines.joined(separator: "\n")
     }
 
     private static func flip(_ lines: inout [String], _ i: Int, _ done: Bool) {
@@ -258,15 +256,18 @@ enum Pad {
         lines[i].replaceSubrange(k...k, with: done ? "x" : " ")
     }
 
-    private static func span(_ lines: [String], _ label: String) throws -> Span? {
+    private static func locate(_ lines: [String], _ label: String) throws -> (name: String, rows: [Row], n: Int)? {
         for (head, stop) in try sections(lines, block(lines)) {
             let name = nameTag(lines[head]).name
             let rows = tasks(lines, head, stop)
-            if let n = rows.firstIndex(where: { labelOf(name, $0.task) == label }) {
-                return (rows[n].line, rows[n + under(rows, n).count].line + 1, name)
-            }
+            if let n = rows.firstIndex(where: { labelOf(name, $0.task) == label }) { return (name, rows, n) }
         }
         return nil
+    }
+
+    private static func span(_ lines: [String], _ label: String) throws -> Span? {
+        guard let (name, rows, n) = try locate(lines, label) else { return nil }
+        return (rows[n].line, rows[n + under(rows, n).count].line + 1, name)
     }
 
     private static func renameTask(_ text: String, _ args: [String]) throws -> String {
@@ -321,18 +322,12 @@ enum Pad {
     private static func promoteTasks(_ text: String, _ args: [String]) throws -> String {
         var lines = split(text)
         for label in args {
-            for (head, stop) in try sections(lines, block(lines)) {
-                let name = nameTag(lines[head]).name
-                let rows = tasks(lines, head, stop)
-                guard let n = rows.firstIndex(where: { labelOf(name, $0.task) == label }) else { continue }
-                if let up = rows[..<n].lastIndex(where: { $0.task.depth < rows[n].task.depth }) {
-                    let last = rows[up + under(rows, up).count].line + 1
-                    let lead = indent(lines[rows[up].line])
-                    let part = cut(&lines, rows[n].line, rows[n + under(rows, n).count].line + 1).map { lead + $0 }
-                    lines.insert(contentsOf: part, at: last - part.count)
-                }
-                break
-            }
+            guard let (_, rows, n) = try locate(lines, label),
+                  let up = rows[..<n].lastIndex(where: { $0.task.depth < rows[n].task.depth }) else { continue }
+            let last = rows[up + under(rows, up).count].line + 1
+            let lead = indent(lines[rows[up].line])
+            let part = cut(&lines, rows[n].line, rows[n + under(rows, n).count].line + 1).map { lead + $0 }
+            lines.insert(contentsOf: part, at: last - part.count)
         }
         return lines.joined(separator: "\n")
     }
@@ -380,7 +375,14 @@ enum Pad {
         try readDay(bench).sections.filter { !$0.tasks.isEmpty }.map { Snapshot.Section(name: $0.name, tasks: items($0.name, $0.tasks)) }
     }
 
-    static func boxed(_ text: String) -> String { text.replacing(bulletLine) { "\($0.1)- [ ] " } }
+    private static func box(_ line: String) -> String {
+        if blank(line) || line.hasPrefix("# ") || line.hasPrefix("## ") || line.wholeMatch(of: taskLine) != nil { return line }
+        let lead = indent(line), rest = line.dropFirst(lead.count)
+        if rest == "- [ ]" || rest == "- [x]" { return line }
+        return lead + "- [ ] " + (rest.hasPrefix("- ") ? rest.dropFirst(2) : rest)
+    }
+
+    static func boxed(_ text: String) -> String { split(text).map(box).joined(separator: "\n") }
 
     static func plain(_ text: String) -> String { text.replacing(boxedLine) { "\($0.1)- " } }
 
@@ -439,8 +441,9 @@ enum Pad {
         let head = day(date)
         let lines = split(text)
         guard let (start, end) = try? block(lines) else { return "# \(head)\n" + text }
-        if strip(lines[start].dropFirst(2)) == head { return text }
-        var part = Array(lines[start..<end])
+        let first = lines[start..<end].firstIndex { $0.hasPrefix("## ") } ?? end
+        var part = Array(lines[start..<first]) + lines[first..<end].map(box)
+        if strip(lines[start].dropFirst(2)) == head { return (lines[..<start] + part + lines[end...]).joined(separator: "\n") }
         let rows = tasks(part, 0, part.count)
         var drop = Set<Int>()
         for n in rows.indices where rows[n].task.done {

@@ -125,6 +125,7 @@ struct MainView<Detail: View>: View {
     let filter: ([String]?) -> Void
     let order: [String]
     let arrange: (([String]) -> Void)?
+    let update: (Prefs) -> Bool
     let create: () -> Void
     @ViewBuilder let detail: () -> Detail
     @State private var columns = NavigationSplitViewVisibility.all
@@ -176,8 +177,8 @@ struct MainView<Detail: View>: View {
             .navigationSplitViewColumnWidth(min: 220, ideal: sidebar, max: 400 * Theme.scale)
             .toolbar {
                 FilterMenu(snapshot: snapshot, picked: scope, pick: filter)
-                Button(action: create) { Label("New section", systemImage: "rectangle.badge.plus") }
-                    .help("New section")
+                Button(action: create) { Label("New section or list", systemImage: "rectangle.badge.plus") }
+                    .help("New section or list")
             }
         } detail: {
             detail()
@@ -319,7 +320,7 @@ struct MainView<Detail: View>: View {
                     Text(title).font(Theme.type(.subheadline, .semibold)).layoutPriority(1)
                     if title == "Sections" {
                         Spacer(minLength: 0)
-                        SortMenu().padding(.trailing, 12)
+                        SortMenu(update: update).padding(.trailing, 12)
                     }
                 }
             }

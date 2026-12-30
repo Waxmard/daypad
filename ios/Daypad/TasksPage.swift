@@ -113,11 +113,18 @@ struct FilterMenu: View {
 }
 
 struct SortMenu: View {
-    @AppStorage("sortsByOpened") private var recent = false
+    let update: (Prefs) -> Bool
+    @Environment(\.prefs) private var prefs
+
+    private var recent: Bool { prefs.sortsByEdited == true }
 
     var body: some View {
         Menu {
-            Picker("Sort Sections", selection: $recent) {
+            Picker("Sort Sections", selection: Binding(get: { recent }, set: {
+                var new = prefs
+                new.sortsByEdited = $0
+                _ = update(new)
+            })) {
                 Text("My Order").tag(false)
                 Text("Last Edited").tag(true)
             }

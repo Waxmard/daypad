@@ -10,7 +10,7 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
 packages:
   VimMode:
     url: https://github.com/kano5266/swift-vim-mode
@@ -37,7 +37,7 @@ targets:
           - CFBundleURLSchemes: [daypad]
         NSUbiquitousContainers:
           iCloud.com.waxmard.daypad:
-            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerIsDocumentScopePublic: false
             NSUbiquitousContainerName: Daypad
             NSUbiquitousContainerSupportedFolderLevels: Any
     entitlements:
@@ -103,7 +103,7 @@ targets:
           - CFBundleURLSchemes: [daypad]
         NSUbiquitousContainers:
           iCloud.com.waxmard.daypad:
-            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerIsDocumentScopePublic: false
             NSUbiquitousContainerName: Daypad
             NSUbiquitousContainerSupportedFolderLevels: Any
     entitlements:

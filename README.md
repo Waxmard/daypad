@@ -1,9 +1,9 @@
 # daypad
 
-Daypad keeps your tasks in plain markdown files you own. The iPhone app and widget and the Mac app read and edit them in an iCloud Drive folder. On the Mac, the `pad` command also reads and edits today's block. All of it is Swift, in `ios/`.
+Daypad keeps your tasks in your own iCloud. You edit them in the iPhone and Mac apps. On the Mac, scripts can read and edit today's tasks with the `pad` command. All of it is Swift, in `ios/`.
 
 ```text
-iPhone (app, widget) ◀──▶ iCloud Drive folder ◀──▶ Mac app, pad, nvim, Obsidian
+iPhone (app, widget) ◀──▶ iCloud ◀──▶ Mac app, pad
 ```
 
 ## Run
@@ -18,13 +18,7 @@ make test                           # unit tests in the iPhone simulator
 
 `make mac` needs Xcode, [xcodegen](https://github.com/yonaskolb/XcodeGen) and `TEAM=<Apple team ID>` in `ios/local.mk`. It installs the app in `/Applications` and `pad` in `~/.local/bin`. In the app, press ⌘? to see every shortcut.
 
-`pad` uses the newest month file under `~/sprintpads`. After you open Daypad once, link that path to the iCloud folder:
-
-```bash
-ln -s "$HOME/Library/Mobile Documents/iCloud~com~waxmard~daypad/Documents" ~/sprintpads
-```
-
-Or use `pad --root DIR` for another folder.
+`pad` uses Daypad's iCloud folder. Open Daypad once first. Use `pad --root DIR` for another folder.
 
 ### Sign your own build
 
@@ -34,7 +28,7 @@ The app and iCloud IDs belong to the owner's Apple team. To build for your own i
 git grep -l 'com\.waxmard' -- ios | xargs sed -i '' 's/com\.waxmard/com.example/g'
 ```
 
-Use the same prefix in the `~/sprintpads` link above. The simulator tests need no Apple account.
+The simulator tests need no Apple account.
 
 The test command for agent shells and the repo rules: [AGENTS.md](AGENTS.md).
 

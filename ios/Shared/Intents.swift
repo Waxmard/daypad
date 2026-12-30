@@ -6,7 +6,9 @@ import Observation
     var adding = false
     var editing: String?
     var renaming: Snapshot.Section?
-    var folded: Set<String> = []
+    var folded: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "folded") ?? []) {
+        didSet { UserDefaults.standard.set(Array(folded), forKey: "folded") }
+    }
 }
 
 struct AddTaskIntent: AppIntent {
