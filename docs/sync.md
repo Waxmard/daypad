@@ -26,11 +26,7 @@ The folder is hidden in Finder and the Files app. Edit in the apps, and use `pad
 - **New month:** the first open or `pad` edit in a new month moves today's block into that month's file and leaves the older days in the old file.
 - **First launch:** the app shows "Checking iCloud…" until iCloud has listed its files. With no pad, it then shows "No pad yet" and creates one only when you tap "Start today's pad".
 - **Conflicts:** when two devices edit a file offline, iCloud keeps both versions. The app merges them line by line without dropping a task: a task done in either version stays done, and tasks that exist in only one version are added. A task one device deleted, renamed, moved or benched can come back or appear twice.
-- **Tasks, sections and lists on the Mac:** edits save about a second after you stop typing, and when you leave the page, switch apps or quit. The app merges them with any change made to the file in the meantime. If both changed the same line, it keeps both versions. If the section is gone from the file, the app saves nothing and shows an error. Empty tasks are not saved.
-- **Typing in Done on the Mac:** the task is saved when you press Return or Escape, click away or quit. If another device renames or deletes the task while you type, the app saves nothing and shows an error with your text.
-- **Past days:** an edit in Done changes only that day's block, in the month file it came from. Copies of the task in other days stay as they are. If the file changed so that the day is no longer where the app read it, the app saves nothing and shows an error.
-- **Benched tasks:** adding a task that is already on its section's bench saves nothing and shows an error, in the apps and in `pad add`.
-- **Case:** new tasks keep the letters you typed. Duplicate checks ignore case.
+- **Edits on the Mac:** edits save on their own. If the file changed underneath so an edit cannot be placed, the app saves nothing and shows an error.
 
 ## Install the iPhone app
 
@@ -53,6 +49,4 @@ The folder is hidden in Finder and the Files app. Edit in the apps, and use `pad
 
 ## Troubleshooting
 
-- **The app stays on "Checking iCloud…" or a spinner:** iCloud has not delivered a file yet. Check the connection and wait.
 - **On the Mac, a file reads as old or empty:** open Daypad while online and wait for iCloud to finish.
-- **An edit from the Mac does not show on the phone:** check that iCloud Drive finished syncing the file, then reopen the app.
