@@ -107,6 +107,7 @@ struct TodayView: View {
             #endif
             #if !os(macOS)
             .onChange(of: tab, initial: true) { _, new in if new == "sections" { tab = "next" } }
+            .onChange(of: snapshot?.day) { dropOldFolds() }
             .onChange(of: snapshot?.list(page)?.name, initial: true) { _, name in
                 guard let name else { return }
                 listPage = name
@@ -607,4 +608,11 @@ struct TodayView: View {
     private func loadHistory() async {
         history = await Task.detached { Box.history(open: !Theme.touch) }.value
     }
+
+    #if !os(macOS)
+    private func dropOldFolds() {
+        guard let snapshot else { return }
+        router.folded.formIntersection((snapshot.tiles(in: []) + (snapshot.bench ?? [])).flatMap { $0.tasks.map(\.label) })
+    }
+    #endif
 }

@@ -72,7 +72,7 @@ import VimMode
         text.onModeChange = { [unowned self] in if $0 == .normal { soon() } }
         let center = NotificationCenter.default
         center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [unowned self] _ in
-            MainActor.assumeIsolated { _ = Task { await flush() } }
+            MainActor.assumeIsolated { saveFolds(); _ = Task { await flush() } }
         }
         center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [unowned self] _ in
             MainActor.assumeIsolated { finish() }
@@ -121,6 +121,7 @@ import VimMode
             if changed { owed.append(Save(section: section, list: self.list, base: last, mine: page)) }
             spots[section] = text.line
             folds[section] = text.closed
+            saveFolds()
         }
         pause?.cancel()
         (section, self.list, base, late) = (name, list, nil, nil)
@@ -186,7 +187,7 @@ import VimMode
         line = bench
         guard was != nil else {
             let body = Outline.whole(new, line: bench)
-            text.open(body, closed: folds[section] ?? (pane ? finished(body) : []))
+            text.open(body, closed: startFolds(section, body))
             text.isEditable = true
             text.go(spots[section] ?? text.lines.firstIndex { Outline.item($0)?.box == " " } ?? 0)
             return
@@ -200,11 +201,24 @@ import VimMode
         return Set(Outline.folds(lines).filter { f in lines[(f.head + 1)...f.last].allSatisfy { Outline.item($0)?.box == "x" } }.map(\.key))
     }
 
+    private func foldKey(_ name: String) -> String { "folds.\(pane ? "board" : "page").\(name)" }
+
+    private func startFolds(_ name: String, _ body: String) -> Set<String> {
+        folds[name] ?? Set(UserDefaults.standard.stringArray(forKey: foldKey(name)) ?? []).union(pane ? finished(body) : [])
+    }
+
+    private func saveFolds() {
+        guard let section, base != nil else { return }
+        let kept = text.closed.intersection(Outline.folds(text.lines).map(\.key))
+        UserDefaults.standard.set(Array(pane ? kept.subtracting(finished(text.string)) : kept), forKey: foldKey(section))
+    }
+
     func closed(_ name: String, in body: String) -> Set<String> {
-        base == nil ? folds[name] ?? finished(body) : text.closed
+        base == nil ? startFolds(name, body) : text.closed
     }
 
     private func finish() {
+        saveFolds()
         for old in owed { _ = try? Box.sync(old.section, list: old.list, base: old.base, mine: old.mine) }
         guard let section, let last, changed else { return }
         if let sending { _ = try? Box.sync(section, list: list, base: last, mine: sending) }
