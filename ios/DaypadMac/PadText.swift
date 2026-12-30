@@ -427,6 +427,7 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
     }
     private var blank: Bool { lines[0].isEmpty && (lines.count == 1 || isLine(1)) }
     private var starting: Bool { blank && line == 0 }
+    private var bare: Bool { lines[line].isEmpty }
     private var fresh: String { boxes ? "- [ ] " : "- " }
 
     func add(inside: Bool = false, at row: Int? = nil) {
@@ -584,7 +585,7 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
             return put(rows: part, after: true)
         }
         let b = Outline.item(part)
-        insertText((starting ? fresh : "") + (b.map { String($0.text) } ?? part), replacementRange: selectedRange())
+        insertText((bare ? fresh : "") + (b.map { String($0.text) } ?? part), replacementRange: selectedRange())
     }
     private func put(rows text: String, after: Bool) {
         let here = line, new = Outline.pasted(text, indent: Outline.item(lines[here])?.indent ?? 0, boxes: boxes)
@@ -601,7 +602,7 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
         if selectedRange().length == 0 {
             snug(from: .max)
             let here = line
-            if starting, text != "-" {
+            if bare, text != "-" {
                 meant = true
                 return super.insertText(fresh + text, replacementRange: selectedRange())
             }
@@ -610,6 +611,13 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
             }
         }
         super.insertText(string, replacementRange: replacementRange)
+    }
+    override func setMarkedText(_ string: Any, selectedRange range: NSRange, replacementRange: NSRange) {
+        if typing, !hasMarkedText(), bare, replacementRange.location == NSNotFound {
+            meant = true
+            super.insertText(fresh, replacementRange: selectedRange())
+        }
+        super.setMarkedText(string, selectedRange: range, replacementRange: replacementRange)
     }
 
     private static let names: [UInt16: String] = [
@@ -914,9 +922,9 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
         later = visual ? { Rows.beep() } : { [unowned self] in put(k, n, false) }
         let whole = text.hasSuffix("\n") || text.contains("\n") && Self.pasteboard.changeCount != mine
         if !visual, whole { return put(rows: text.trimmingCharacters(in: .newlines), after: k == "p") }
-        if !visual, starting || isEmpty(here) {
+        if !visual, bare || isEmpty(here) {
             meant = true
-            return insertText((starting ? fresh : "") + text, replacementRange: NSRange(location: end(here), length: 0))
+            return insertText((bare ? fresh : "") + text, replacementRange: NSRange(location: end(here), length: 0))
         }
         send("\"+\(n)\(k)")
     }

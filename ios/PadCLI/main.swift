@@ -38,7 +38,10 @@ func run(_ cmd: String, _ rest: [String], in root: URL) throws -> String {
 }
 
 var args = Array(CommandLine.arguments.dropFirst())
-var root = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("sprintpads")
+var root = URL(fileURLWithPath: NSHomeDirectory())
+    .appendingPathComponent("Library/Mobile Documents")
+    .appendingPathComponent(Box.container.replacingOccurrences(of: ".", with: "~"))
+    .appendingPathComponent("Documents")
 if args.first == "--root", args.count > 1 {
     root = URL(fileURLWithPath: args[1])
     args.removeFirst(2)

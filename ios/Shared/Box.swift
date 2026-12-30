@@ -18,12 +18,14 @@ enum Box {
         return id
     }()
 
+    static let container = "iCloud.com.waxmard.daypad"
+
     static func root() -> URL? {
         #if targetEnvironment(simulator) || (os(macOS) && DEBUG)
         let fixture = URL(fileURLWithPath: "/tmp/daypad-box")
         if FileManager.default.fileExists(atPath: fixture.path) { return fixture }
         #endif
-        guard let base = FileManager.default.url(forUbiquityContainerIdentifier: "iCloud.com.waxmard.daypad") else { return nil }
+        guard let base = FileManager.default.url(forUbiquityContainerIdentifier: container) else { return nil }
         let docs = base.appendingPathComponent("Documents")
         try? FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
         return docs
@@ -266,7 +268,7 @@ enum Box {
             }
             return text.hasPrefix("# ") ? text : head + text
         }
-        return try Pad.Files(pad: pad, bench: shelf("bench.md", Pad.bench), lists: Pad.boxed(shelf("lists.md", Pad.lists)))
+        return try Pad.Files(pad: pad, bench: Pad.boxed(shelf("bench.md", Pad.bench)), lists: Pad.boxed(shelf("lists.md", Pad.lists)))
     }
 
     private static func store(_ new: Pad.Files, was: Pad.Files, root: URL, pad: URL) throws {

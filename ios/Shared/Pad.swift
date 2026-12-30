@@ -46,7 +46,6 @@ enum Pad {
     private static let taskLine = try! Regex(#"^(\s*)- \[( |x)\] (.*)$"#, as: (Substring, Substring, Substring, Substring).self).dotMatchesNewlines()
     private static let tagTail = try! Regex(#"\s+#(work|personal|both)\s*$"#, as: (Substring, Substring).self)
     private static let hashtag = try! Regex(#"(.*\S)\s+#(\S+)$"#, as: (Substring, Substring, Substring).self)
-    private static let bulletLine = try! Regex(#"^([ \t]*)- (?!\[[ x]\] )"#, as: (Substring, Substring).self).anchorsMatchLineEndings()
     private static let boxedLine = try! Regex(#"^([ \t]*)- \[[ x]\] "#, as: (Substring, Substring).self).anchorsMatchLineEndings()
     private static let hollow = try! Regex(#"\s*-\s+(\[[ x]\]\s*)?"#)
 
@@ -198,14 +197,12 @@ enum Pad {
     static func visible(_ body: String, keep: Set<String>) -> String {
         let lines = split(body)
         let rows = tasks(lines, -1, lines.count)
-        let tops = Set(rows.filter { $0.task.depth == 0 }.map { $0.line })
         var drop = Set<Int>()
         for n in rows.indices where rows[n].task.depth == 0 && rows[n].task.done && !keep.contains(rows[n].task.text) {
             let kids = under(rows, n)
             guard kids.allSatisfy({ $0.task.done }) else { continue }
             drop.insert(rows[n].line)
             drop.formUnion(kids.map { $0.line })
-            drop.formUnion((rows[n].line + 1..<lines.count).prefix { !indent(lines[$0]).isEmpty && !tops.contains($0) })
         }
         return lines.indices.filter { !drop.contains($0) }.map { lines[$0] }.joined(separator: "\n")
     }
@@ -380,7 +377,14 @@ enum Pad {
         try readDay(bench).sections.filter { !$0.tasks.isEmpty }.map { Snapshot.Section(name: $0.name, tasks: items($0.name, $0.tasks)) }
     }
 
-    static func boxed(_ text: String) -> String { text.replacing(bulletLine) { "\($0.1)- [ ] " } }
+    private static func box(_ line: String) -> String {
+        if blank(line) || line.hasPrefix("# ") || line.hasPrefix("## ") || line.wholeMatch(of: taskLine) != nil { return line }
+        let lead = indent(line), rest = line.dropFirst(lead.count)
+        if rest == "- [ ]" || rest == "- [x]" { return line }
+        return lead + "- [ ] " + (rest.hasPrefix("- ") ? rest.dropFirst(2) : rest)
+    }
+
+    static func boxed(_ text: String) -> String { split(text).map(box).joined(separator: "\n") }
 
     static func plain(_ text: String) -> String { text.replacing(boxedLine) { "\($0.1)- " } }
 
@@ -439,8 +443,9 @@ enum Pad {
         let head = day(date)
         let lines = split(text)
         guard let (start, end) = try? block(lines) else { return "# \(head)\n" + text }
-        if strip(lines[start].dropFirst(2)) == head { return text }
-        var part = Array(lines[start..<end])
+        let first = lines[start..<end].firstIndex { $0.hasPrefix("## ") } ?? end
+        var part = Array(lines[start..<first]) + lines[first..<end].map(box)
+        if strip(lines[start].dropFirst(2)) == head { return (lines[..<start] + part + lines[end...]).joined(separator: "\n") }
         let rows = tasks(part, 0, part.count)
         var drop = Set<Int>()
         for n in rows.indices where rows[n].task.done {

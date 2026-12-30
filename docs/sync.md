@@ -15,14 +15,14 @@ Daypad's iCloud Drive folder is the root:
 | `<YYYY>/<MM>-<month>/sprintpad.md` | One file per month, for example `2026/12-december/sprintpad.md`. Each day is a `# <Mon> <d>` block, newest first. The newest month file is the live pad. |
 | `bench.md` | Tasks set aside, grouped under their section's heading. |
 | `lists.md` | Plain bullet lists, one `##` section each. |
-| `prefs.json` | App settings, including the section order and sort choice. Not markdown; safe to ignore. |
-| `edits/<device id>.json` | Section edit times. Each app, widget and `pad` writes only its own file and reads them all, so Last Edited matches on every device. Not markdown; safe to ignore. |
+| `prefs.json` | App settings, including the section order and sort choice. |
+| `edits/<device id>.json` | Section edit times. Each app, widget and `pad` writes only its own file and reads them all, so Last Edited matches on every device. |
 
-On the Mac, [link `~/sprintpads` to this folder](../README.md#run) so nvim and `pad` edit the same files.
+The folder is hidden in Finder and the Files app. Edit in the apps, and use `pad` in scripts. Do not edit the files directly. Daypad turns any plain line it finds in today's tasks, the bench or a list into a task or list item.
 
 ## Days, months and conflicts
 
-- **New day:** the first app to open that day, on either device, starts it. So does any `pad` edit; `pad list` shows the new day but writes nothing. Open tasks carry into a new `# <Mon> <d>` block above the old one, which keeps its ticks. A Mac app left open starts the day at midnight. Tasks ticked in nvim before then stay recorded under yesterday.
+- **New day:** the first app to open that day, on either device, starts it. So does any `pad` edit; `pad list` shows the new day but writes nothing. Open tasks carry into a new `# <Mon> <d>` block above the old one, which keeps its ticks. A Mac app left open starts the day at midnight. Tasks ticked before then stay recorded under yesterday.
 - **New month:** the first open or `pad` edit in a new month moves today's block into that month's file and leaves the older days in the old file.
 - **First launch:** the app shows "Checking iCloud…" until iCloud has listed its files. With no pad, it then shows "No pad yet" and creates one only when you tap "Start today's pad".
 - **Conflicts:** when two devices edit a file offline, iCloud keeps both versions. The app merges them line by line without dropping a task: a task done in either version stays done, and tasks that exist in only one version are added. A task one device deleted, renamed, moved or benched can come back or appear twice.
@@ -53,5 +53,5 @@ On the Mac, [link `~/sprintpads` to this folder](../README.md#run) so nvim and `
 ## Troubleshooting
 
 - **The app stays on "Checking iCloud…" or a spinner:** iCloud has not delivered a file yet. Check the connection and wait.
-- **On the Mac, a file reads as old or empty, or shows a cloud icon:** in Finder, Control-click the Daypad folder in iCloud Drive and choose Keep Downloaded.
+- **On the Mac, a file reads as old or empty:** open Daypad while online and wait for iCloud to finish.
 - **An edit from the Mac does not show on the phone:** check that iCloud Drive finished syncing the file, then reopen the app.

@@ -102,7 +102,13 @@ import VimMode
 
     private var page: Pad.Page { clean(Outline.page(text.lines)) }
 
-    private func clean(_ page: Pad.Page) -> Pad.Page { Pad.Page(tasks: Pad.clean(page.tasks), bench: Pad.clean(page.bench)) }
+    private func clean(_ page: Pad.Page) -> Pad.Page {
+        func boxed(_ text: String) -> String {
+            let new = Pad.boxed(Pad.clean(text))
+            return list ? Pad.plain(new) : new
+        }
+        return Pad.Page(tasks: boxed(page.tasks), bench: boxed(page.bench))
+    }
 
     private var last: Pad.Page? { late?.sent ?? base }
     private var changed: Bool { last.map { clean($0) != page } ?? false }
