@@ -13,7 +13,7 @@ Guidance for AI agents working in this repository.
 
 ## Commands
 
-- `make test`: run the unit tests in the iPhone simulator. The pre-push hook runs it too.
+- `make test`: run the unit tests in the iPhone simulator. CI runs it on every pull request and push to `main`.
 - `make mac`: build, install and open `Daypad.app`, and install `pad`.
 
 ## Build and test
@@ -26,7 +26,7 @@ The Xcode project is generated from `ios/project.yml` by xcodegen and is not tra
 xcodegen generate >/dev/null && xcodebuild -project Daypad.xcodeproj -scheme Daypad -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build -IDEPackageSupportDisableManifestSandbox=1 OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sandbox' test
 ```
 
-The run passed when the output contains `** TEST SUCCEEDED **`. CI does not run the tests, so run them locally after any Swift change.
+The run passed when the output contains `** TEST SUCCEEDED **`. No git hook runs the tests, so run them locally after any Swift change.
 
 To check that the Mac app and `pad` still build, run this from `ios/`:
 
