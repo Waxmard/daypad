@@ -177,8 +177,8 @@ struct MainView<Detail: View>: View {
             .navigationSplitViewColumnWidth(min: 220, ideal: sidebar, max: 400 * Theme.scale)
             .toolbar {
                 FilterMenu(snapshot: snapshot, picked: scope, pick: filter)
-                Button(action: create) { Label("New section", systemImage: "rectangle.badge.plus") }
-                    .help("New section")
+                Button(action: create) { Label("New section or list", systemImage: "rectangle.badge.plus") }
+                    .help("New section or list")
             }
         } detail: {
             detail()

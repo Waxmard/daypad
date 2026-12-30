@@ -635,7 +635,7 @@ struct SectionSheet: View {
                             GroupPicker(group: $group).pickerStyle(.segmented)
                         }
                     }
-                    if clash { Text("A section with this name already exists.").foregroundStyle(Theme.red) }
+                    if clash { Text("A section or list with this name already exists.").foregroundStyle(Theme.red) }
                 } footer: {
                     if old == nil {
                         Text(list ? "A list holds items, each with optional details. There is nothing to tick."

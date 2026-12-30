@@ -92,6 +92,7 @@ struct TasksView: View {
             Spacer()
             Link(destination: URL(string: "daypad://add")!) {
                 Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
+                    .frame(width: 44, alignment: .trailing).contentShape(Rectangle())
             }
         }
         if entry.rows.isEmpty {
