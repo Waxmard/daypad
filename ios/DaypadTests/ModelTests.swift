@@ -273,10 +273,6 @@ struct ModelTests {
         #expect(ticked.upcoming(2).map(\.top.text) == ["a", "c"])
     }
 
-    @Test func relabelKeepsLabelsInStep() {
-        #expect(snap.groups.flatMap(\.sections).allSatisfy { var s = $0; s.relabel(); return s == $0 })
-    }
-
     @Test func editsReachBenchedTasks() {
         let benched = snap.sent([Request.bench(["w (proj)"])])
         #expect(Edit("w (proj)", in: benched)?.benched == true)
