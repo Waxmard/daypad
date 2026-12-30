@@ -3,7 +3,7 @@
 Daypad keeps your tasks in plain markdown files you own. The iPhone app and widget and the Mac app read and edit them in an iCloud Drive folder. On the Mac, the `pad` command also reads and edits today's block. All of it is Swift, in `ios/`.
 
 ```text
-iPhone (app, widget) ◀──▶ iCloud Drive folder ◀──▶ Mac app, pad, nvim, Obsidian
+iPhone (app, widget) ◀──▶ iCloud Drive folder ◀──▶ Mac app, pad, nvim
 ```
 
 ## Run

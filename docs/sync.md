@@ -18,11 +18,11 @@ Daypad's iCloud Drive folder is the root:
 | `prefs.json` | App settings, including the section order and sort choice. Not markdown; safe to ignore. |
 | `edits/<device id>.json` | Section edit times. Each app, widget and `pad` writes only its own file and reads them all, so Last Edited matches on every device. Not markdown; safe to ignore. |
 
-On the Mac, [link `~/sprintpads` to this folder](../README.md#run) so nvim, Obsidian and `pad` edit the same files.
+On the Mac, [link `~/sprintpads` to this folder](../README.md#run) so nvim and `pad` edit the same files.
 
 ## Days, months and conflicts
 
-- **New day:** the first app to open that day, on either device, starts it. So does any `pad` edit; `pad list` shows the new day but writes nothing. Open tasks carry into a new `# <Mon> <d>` block above the old one, which keeps its ticks. A Mac app left open starts the day at midnight. Tasks ticked in nvim or Obsidian before then stay recorded under yesterday.
+- **New day:** the first app to open that day, on either device, starts it. So does any `pad` edit; `pad list` shows the new day but writes nothing. Open tasks carry into a new `# <Mon> <d>` block above the old one, which keeps its ticks. A Mac app left open starts the day at midnight. Tasks ticked in nvim before then stay recorded under yesterday.
 - **New month:** the first open or `pad` edit in a new month moves today's block into that month's file and leaves the older days in the old file.
 - **First launch:** the app shows "Checking iCloud…" until iCloud has listed its files. With no pad, it then shows "No pad yet" and creates one only when you tap "Start today's pad".
 - **Conflicts:** when two devices edit a file offline, iCloud keeps both versions. The app merges them line by line without dropping a task: a task done in either version stays done, and tasks that exist in only one version are added. A task one device deleted, renamed, moved or benched can come back or appear twice.
