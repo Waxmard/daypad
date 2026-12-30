@@ -1,0 +1,147 @@
+name: Daypad
+options:
+  bundleIdPrefix: com.waxmard
+  deploymentTarget:
+    iOS: "18.0"
+    macOS: "15.0"
+settings:
+  base:
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  VimMode:
+    url: https://github.com/kano5266/swift-vim-mode
+    revision: a7b51c20087f57e459a6a9230a139b64d80f49c1
+targets:
+  Daypad:
+    type: application
+    platform: iOS
+    sources: [Daypad, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.waxmard.daypad
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Daypad/Info.plist
+      properties:
+        CFBundleDisplayName: Daypad
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [daypad]
+        NSUbiquitousContainers:
+          iCloud.com.waxmard.daypad:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: Daypad
+            NSUbiquitousContainerSupportedFolderLevels: Any
+    entitlements:
+      path: Daypad/Daypad.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.waxmard.daypad]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.waxmard.daypad]
+    dependencies:
+      - target: DaypadWidget
+  DaypadWidget:
+    type: app-extension
+    platform: iOS
+    sources: [DaypadWidget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.waxmard.daypad.widget
+    info:
+      path: DaypadWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Daypad
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: DaypadWidget/DaypadWidget.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.waxmard.daypad]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.waxmard.daypad]
+  DaypadMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Daypad
+        excludes: [Info.plist, "*.entitlements"]
+      - path: DaypadMac
+        excludes: [Info.plist, "*.entitlements"]
+      - Shared
+    dependencies:
+      - package: VimMode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.waxmard.daypad
+        PRODUCT_NAME: Daypad
+        PRODUCT_MODULE_NAME: Daypad
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.waxmard.daypad.debug
+          PRODUCT_NAME: Daypad Debug
+    info:
+      path: DaypadMac/Info.plist
+      properties:
+        CFBundleDisplayName: Daypad
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [daypad]
+        NSUbiquitousContainers:
+          iCloud.com.waxmard.daypad:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: Daypad
+            NSUbiquitousContainerSupportedFolderLevels: Any
+    entitlements:
+      path: DaypadMac/DaypadMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.waxmard.daypad]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.waxmard.daypad]
+  pad:
+    type: tool
+    platform: macOS
+    sources: [PadCLI, Shared/Pad.swift, Shared/Box.swift, Shared/Model.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.waxmard.daypad.pad
+        PRODUCT_NAME: pad
+        PRODUCT_MODULE_NAME: PadCLI
+  DaypadTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [DaypadTests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.waxmard.daypad.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Daypad
+schemes:
+  Daypad:
+    build:
+      targets:
+        Daypad: all
+        DaypadTests: [test]
+    test:
+      targets: [DaypadTests]
+  DaypadMac:
+    build:
+      targets:
+        DaypadMac: all
+        pad: all
