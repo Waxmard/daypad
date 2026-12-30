@@ -125,6 +125,7 @@ struct MainView<Detail: View>: View {
     let filter: ([String]?) -> Void
     let order: [String]
     let arrange: (([String]) -> Void)?
+    let update: (Prefs) -> Bool
     let create: () -> Void
     @ViewBuilder let detail: () -> Detail
     @State private var columns = NavigationSplitViewVisibility.all
@@ -319,7 +320,7 @@ struct MainView<Detail: View>: View {
                     Text(title).font(Theme.type(.subheadline, .semibold)).layoutPriority(1)
                     if title == "Sections" {
                         Spacer(minLength: 0)
-                        SortMenu().padding(.trailing, 12)
+                        SortMenu(update: update).padding(.trailing, 12)
                     }
                 }
             }

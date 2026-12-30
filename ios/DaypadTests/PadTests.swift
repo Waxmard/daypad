@@ -637,7 +637,7 @@ struct BoxTests {
         #expect(snapshot(state)?.day == "Dec 4")
         #expect(snapshot(state)?.groups.flatMap(\.sections).flatMap(\.tasks).map(\.text) == ["b"])
         #expect(text(pad, in: root) == before)
-        #expect(text("stamps.json", in: root) == nil)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("edits").path))
     }
 
     @Test func todayReadsAndEditWritesTheNewDay() throws {
@@ -761,6 +761,46 @@ struct BoxTests {
         #expect(stamps(Box.load(writing: true, root: root, now: t1)) == ["Errands": first, "Work": first])
         let state = try Box.send(Request.add("x", to: "Errands"), root: root, now: t2)
         #expect(stamps(state) == ["Errands": second, "Work": first])
+        let t3 = on(2026, 12, 4, second: 40), t4 = on(2026, 12, 4, second: 50)
+        _ = try Box.send(Request.section("Gym", kind: "list"), root: root, now: t2)
+        let listed = try Box.send(Request.add("Arms", to: "Gym"), root: root, now: t3)
+        #expect(snapshot(listed)?.lists?.first?.edited == Int(t3.timeIntervalSince1970))
+        let benched = try Box.send(Request.bench(["w (Work)"]), root: root, now: t4)
+        #expect(stamps(benched) == ["Errands": second, "Work": Int(t4.timeIntervalSince1970)])
+    }
+
+    @Test func aNewDayIsNotAnEdit() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try put("# Dec 4\n\(d)- [x] a\n- [ ] b\n", pad, in: root)
+        let t1 = on(2026, 12, 4), first = Int(t1.timeIntervalSince1970)
+        _ = Box.load(writing: true, root: root, now: t1)
+        for writing in [false, true, true] {
+            let state = Box.load(writing: writing, root: root, now: on(2026, 12, 5))
+            #expect(snapshot(state)?.day == "Dec 5")
+            #expect(stamps(state) == ["Errands": first])
+        }
+    }
+
+    @Test func anotherDevicesEditTimeWinsUntilTheNextEdit() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try put("# Dec 4\n\(d)- [ ] a\n", pad, in: root)
+        let edits = root.appendingPathComponent("edits"), away = root.appendingPathComponent("away.json")
+        func at(_ n: Int) -> Date { on(2026, 12, 4, second: n) }
+        func time(_ state: Box.State) -> Int? { stamps(state)["Errands"] }
+        func seconds(_ n: Int) -> Int { Int(at(n).timeIntervalSince1970) }
+        _ = Box.load(writing: true, root: root, now: at(1))
+        _ = try Box.send(Request.add("x", to: "Errands"), root: root, now: at(2))
+        let names = try FileManager.default.contentsOfDirectory(atPath: edits.path)
+        try #require(names.count == 1)
+        try FileManager.default.moveItem(at: edits.appendingPathComponent(names[0]), to: away)
+        #expect(time(Box.load(writing: true, root: root, now: at(3))) == seconds(3))
+        try FileManager.default.moveItem(at: away, to: edits.appendingPathComponent("phone.json"))
+        #expect(time(Box.load(writing: true, root: root, now: at(4))) == seconds(2))
+        _ = try Box.send(Request.rm(["x (Errands)"]), root: root, now: at(5))
+        #expect(time(try Box.send(Request.add("x", to: "Errands"), root: root, now: at(6))) == seconds(6))
+        #expect(time(Box.load(writing: true, root: root, now: at(7))) == seconds(6))
     }
 
     private func sync(

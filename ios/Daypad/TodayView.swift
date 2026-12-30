@@ -26,8 +26,6 @@ struct TodayView: View {
     @AppStorage("groupFilter") private var groupFilter = ""
     @State private var helping = false
     #endif
-    @AppStorage("sortsByOpened") private var recent = false
-    @AppStorage("editedSections") private var edited = ""
     @State private var prefs = Prefs()
     @State private var settled = false
     @State private var saving = 0
@@ -49,9 +47,7 @@ struct TodayView: View {
     @Bindable private var router = Router.shared
     @Environment(\.scenePhase) private var scenePhase
 
-    private var order: [String] {
-        (recent ? edited.split(separator: "\n").map(String.init) : []) + (prefs.sectionOrder ?? [])
-    }
+    private var order: [String] { snapshot?.order(prefs) ?? [] }
 
     private var live: Bool {
         #if os(macOS)
@@ -215,7 +211,7 @@ struct TodayView: View {
                 Tab("Tasks", systemImage: "square.grid.2x2", value: "next") {
                     NavigationStack(path: path($page)) {
                         TasksPage(day: snapshot.day, sections: ranked(snapshot.sections(in: snapshot.scope(prefs.sectionsFilter)), order, by: \.name),
-                                  toggle: { toggle($0) }, open: { page = $0 }, move: recent ? nil : arrange,
+                                  toggle: { toggle($0) }, open: { page = $0 }, move: prefs.sortsByEdited == true ? nil : arrange,
                                   group: { group($0, snapshot) }, update: update, show: show)
                             .clears(snapshot.sections(in: []).filter { $0.openCount == 0 && !$0.tasks.isEmpty }.map(\.name))
                             .navigationDestination(for: String.self) { sectionPage($0, snapshot) }
@@ -318,7 +314,7 @@ struct TodayView: View {
 
     private func main(_ snapshot: Snapshot) -> some View {
         MainView(snapshot: snapshot, scope: scope, selection: selection, filter: filter, order: order,
-                 arrange: recent ? nil : arrange, create: { creating = true }) {
+                 arrange: prefs.sortsByEdited == true ? nil : arrange, update: update, create: { creating = true }) {
             Group {
                 switch selection.wrappedValue {
                 case "next": BoardView(snapshot: snapshot, scope: scope, group: { group($0, snapshot) }, update: update)
@@ -386,7 +382,7 @@ struct TodayView: View {
         let total = sections.reduce(0) { $0 + $1.tasks.filter { $0.depth == 0 }.count }
         let summary = sections.isEmpty ? "No lists yet"
             : "\(total) \(total == 1 ? "item" : "items") in \(sections.count) \(sections.count == 1 ? "list" : "lists")"
-        return SectionGrid(sections: sections, summary: summary, open: { listPage = $0 }, move: recent ? nil : arrange,
+        return SectionGrid(sections: sections, summary: summary, open: { listPage = $0 }, move: prefs.sortsByEdited == true ? nil : arrange,
                            group: { _ in nil }, update: update) { section, step in
             SectionTile(section: section, step: step)
         }

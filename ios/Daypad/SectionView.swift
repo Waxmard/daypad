@@ -70,7 +70,7 @@ struct SectionGrid<Tile: View>: View {
                     HStack {
                         Text(summary).font(Theme.type(.subheadline)).foregroundStyle(Theme.muted)
                         Spacer(minLength: 0)
-                        SortMenu()
+                        SortMenu(update: update)
                     }
                     Group {
                         if stacked {

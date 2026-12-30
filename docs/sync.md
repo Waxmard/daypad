@@ -15,7 +15,8 @@ Daypad's iCloud Drive folder is the root:
 | `<YYYY>/<MM>-<month>/sprintpad.md` | One file per month, for example `2026/12-december/sprintpad.md`. Each day is a `# <Mon> <d>` block, newest first. The newest month file is the live pad. |
 | `bench.md` | Tasks set aside, grouped under their section's heading. |
 | `lists.md` | Plain bullet lists, one `##` section each. |
-| `prefs.json`, `stamps.json` | App settings and section edit times. Not markdown; safe to ignore. |
+| `prefs.json` | App settings, including the section order and sort choice. Not markdown; safe to ignore. |
+| `edits/<device id>.json` | Section edit times. Each app, widget and `pad` writes only its own file and reads them all, so Last Edited matches on every device. Not markdown; safe to ignore. |
 
 On the Mac, [link `~/sprintpads` to this folder](../README.md#run) so nvim, Obsidian and `pad` edit the same files.
 

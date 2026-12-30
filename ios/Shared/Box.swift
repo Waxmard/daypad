@@ -3,7 +3,20 @@ import Foundation
 enum Box {
     enum State: Equatable, Sendable { case noICloud, loading, empty, ready(Snapshot) }
 
+    private struct Stamp: Codable, Equatable {
+        var hash: Int
+        var time: Int
+        var made: Bool
+    }
+
     private static let lock = NSRecursiveLock()
+
+    private static let device: String = {
+        if let id = UserDefaults.standard.string(forKey: "device") { return id }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: "device")
+        return id
+    }()
 
     static func root() -> URL? {
         #if targetEnvironment(simulator) || (os(macOS) && DEBUG)
@@ -16,7 +29,9 @@ enum Box {
         return docs
     }
 
-    static func load(writing: Bool = false, root: URL? = root(), now: Date = .now, failed: (Error) -> Void = { _ in }) -> State {
+    static func load(
+        writing: Bool = false, mine: Bool = false, root: URL? = root(), now: Date = .now, failed: (Error) -> Void = { _ in }
+    ) -> State {
         guard let root else { return .noICloud }
         lock.lock()
         defer { lock.unlock() }
@@ -26,7 +41,6 @@ enum Box {
             resolve(root.appendingPathComponent("bench.md"))
             resolve(root.appendingPathComponent("lists.md"), lists: true)
             keep(root.appendingPathComponent("prefs.json"))
-            keep(root.appendingPathComponent("stamps.json"))
         }
         guard let text = read(pad) else { return .loading }
         var merged = text
@@ -37,6 +51,7 @@ enum Box {
             folded.append(copy)
         }
         var seeded = Pad.seed(merged, on: now)
+        let prior = seeded == merged ? nil : (try? files(root, merged)).map { Pad.snapshot($0).hashes }
         if writing {
             do {
                 if seeded != text { try write(seeded, to: pad) }
@@ -52,7 +67,7 @@ enum Box {
         }
         guard let shelves = try? files(root, seeded) else { return .loading }
         var snapshot = Pad.snapshot(shelves)
-        stamp(&snapshot, root: root, now: now, writing: writing)
+        stamp(&snapshot, prior: prior, root: root, now: now, writing: writing, mine: mine)
         return .ready(snapshot)
     }
 
@@ -69,7 +84,7 @@ enum Box {
         let new = try item.map { try Pad.patch(was, $0, request) } ?? Pad.apply(request, to: was)
         if new == was, let lost { throw lost }
         try store(new, was: was, root: root, pad: pad)
-        return load(writing: true, root: root, now: now)
+        return load(writing: true, mine: true, root: root, now: now)
     }
 
     static func send(_ typed: Typed, root: URL? = root(), now: Date = .now) throws -> State {
@@ -112,7 +127,10 @@ enum Box {
         guard case .ready = load(writing: true, root: root, now: now),
               let pad = pads(root).last, let text = read(pad) else { throw CocoaError(.fileReadUnknown) }
         let new = try change(text)
-        if new != text { try write(new, to: pad) }
+        if new != text {
+            try write(new, to: pad)
+            _ = load(writing: true, mine: true, root: root, now: now)
+        }
     }
 
     static func sync(
@@ -141,7 +159,7 @@ enum Box {
         }
         if new != was {
             try store(new, was: was, root: root, pad: pad)
-            state = load(writing: true, root: root, now: now)
+            state = load(writing: true, mine: true, root: root, now: now)
         }
         let tasks = Pad.body(list ? new.lists : new.pad, section) ?? ""
         let page = list ? Pad.Page(tasks: Pad.plain(tasks)) : Pad.Page(tasks: tasks, bench: Pad.body(new.bench, section) ?? "")
@@ -183,12 +201,16 @@ enum Box {
         return out
     }
 
-    private static func copies(of pad: URL) -> [URL] {
-        let dir = pad.deletingLastPathComponent()
+    private static func listing(_ dir: URL) -> [String] {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).map {
             $0.hasPrefix(".") && $0.hasSuffix(".icloud") ? String($0.dropFirst().dropLast(7)) : $0
         }
-        return Set(names).sorted().filter { name in
+        return Set(names).sorted()
+    }
+
+    private static func copies(of pad: URL) -> [URL] {
+        let dir = pad.deletingLastPathComponent()
+        return listing(dir).filter { name in
             let n = name.dropFirst(10).dropLast(3)
             return name.hasPrefix("sprintpad ") && name.hasSuffix(".md") && !n.isEmpty && n.allSatisfy(\.isNumber)
         }.map { dir.appendingPathComponent($0) }
@@ -254,11 +276,6 @@ enum Box {
             try write(part.new, to: part.url)
         }
         if new.lists != was.lists { try write(Pad.plain(new.lists), to: root.appendingPathComponent("lists.md")) }
-        let names = touched(Pad.snapshot(was), Pad.snapshot(new))
-        guard !names.isEmpty else { return }
-        let old = (UserDefaults.standard.string(forKey: "editedSections") ?? "").split(separator: "\n").map(String.init)
-        let order = names.reversed().reduce(old) { remember($1, in: $0, max: 100) }
-        if order != old { UserDefaults.standard.set(order.joined(separator: "\n"), forKey: "editedSections") }
     }
 
     private static func resolve(_ url: URL, lists: Bool = false) {
@@ -283,20 +300,39 @@ enum Box {
         try? NSFileVersion.removeOtherVersionsOfItem(at: url)
     }
 
-    private static func stamp(_ snapshot: inout Snapshot, root: URL, now: Date, writing: Bool) {
-        let file = root.appendingPathComponent("stamps.json")
-        let old = read(file).flatMap { try? JSONDecoder().decode([String: [Int]].self, from: Data($0.utf8)) } ?? [:]
+    private static func stamp(_ snapshot: inout Snapshot, prior: [String: Int]?, root: URL, now: Date, writing: Bool, mine: Bool) {
+        let dir = root.appendingPathComponent("edits"), file = dir.appendingPathComponent("\(device).json")
+        func stamps(_ url: URL) -> [String: Stamp]? {
+            read(url).map { (try? JSONDecoder().decode([String: Stamp].self, from: Data($0.utf8))) ?? [:] }
+        }
+        let saved = exists(file) ? stamps(file) : [:]
+        let own = saved ?? [:]
+        let others = listing(dir).filter { $0.hasSuffix(".json") && $0 != file.lastPathComponent }
+        let all = [own] + others.compactMap { stamps(dir.appendingPathComponent($0)) }
+        func best(_ name: String, _ hash: Int) -> Stamp? {
+            let hits = all.compactMap { $0[name] }.filter { $0.hash == hash }
+            return hits.filter(\.made).max { $0.time < $1.time } ?? hits.min { $0.time < $1.time }
+        }
         let time = Int(now.timeIntervalSince1970)
-        var new: [String: [Int]] = [:]
-        for g in snapshot.groups.indices {
-            for s in snapshot.groups[g].sections.indices {
-                let section = snapshot.groups[g].sections[s]
-                let hash = Int(truncatingIfNeeded: djb2(section.lines))
-                let edited = old[section.name].flatMap { $0.count == 2 && $0[0] == hash ? $0[1] : nil } ?? time
-                snapshot.groups[g].sections[s].edited = edited
-                new[section.name] = [hash, edited]
+        var new: [String: Stamp] = [:]
+        for (name, hash) in snapshot.hashes {
+            if mine, !own.isEmpty, own[name]?.hash != hash {
+                new[name] = Stamp(hash: hash, time: time, made: true)
+            } else {
+                var hit = prior?[name].flatMap { best(name, $0) } ?? best(name, hash) ?? Stamp(hash: hash, time: time, made: false)
+                hit.hash = hash
+                new[name] = hit
             }
         }
-        if writing, new != old { try? JSONEncoder().encode(new).write(to: file, options: .atomic) }
+        func dated(_ section: Snapshot.Section) -> Snapshot.Section {
+            var out = section
+            out.edited = new[section.name.lowercased()]?.time
+            return out
+        }
+        for g in snapshot.groups.indices { snapshot.groups[g].sections = snapshot.groups[g].sections.map(dated) }
+        snapshot.lists = snapshot.lists?.map(dated)
+        if writing, saved != nil, new != own, let json = try? JSONEncoder().encode(new) {
+            try? write(String(decoding: json, as: UTF8.self), to: file)
+        }
     }
 }

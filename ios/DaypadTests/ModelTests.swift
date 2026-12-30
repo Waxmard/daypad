@@ -43,8 +43,7 @@ struct ModelTests {
         ]),
     ])
 
-    @Test func recentSectionsComeFirst() {
-        #expect(remember("b", in: ["a", "b", "c"], max: 2) == ["b", "a"])
+    @Test func rankedSectionsComeFirst() {
         #expect(ranked(["A", "B", "C"], ["C", "B", "A", "C"], by: { $0 }) == ["C", "B", "A"])
         let s = ["x", "y", "z"].map { Snapshot.Section(name: $0, tasks: []) }
         #expect(ranked(s, ["z", "gone", "x"], by: \.name).map(\.name) == ["z", "x", "y"])
@@ -60,7 +59,8 @@ struct ModelTests {
         func names(_ change: (inout Pad.Files) -> Void) -> [String] {
             var new = old
             change(&new)
-            return touched(Pad.snapshot(old), Pad.snapshot(new))
+            let now = Pad.snapshot(new), was = Pad.snapshot(old).hashes
+            return now.tiles(in: []).map(\.name).filter { was[$0.lowercased()] != now.hashes[$0.lowercased()] }
         }
         #expect(names { _ in } == [])
         #expect(names { $0.pad = $0.pad.replacingOccurrences(of: "[ ] a", with: "[x] a") } == ["A"])
@@ -68,6 +68,17 @@ struct ModelTests {
         #expect(names { $0.lists += "- [ ] two\n" } == ["L"])
         #expect(names { $0.pad += "## C #work\n" } == ["C"])
         #expect(names { $0.pad = "# D\n## A #work\n## B #work\n- [ ] b\n- [ ] a\n" } == ["A", "B"])
+    }
+
+    @Test func lastEditedFallsBackToMyOrder() {
+        func section(_ name: String, _ edited: Int) -> Snapshot.Section { .init(name: name, tasks: [], edited: edited) }
+        var list = section("L", 7)
+        list.list = true
+        let snap = Snapshot(day: "D", groups: [.init(name: "Work", sections: [section("A", 5), section("B", 9), section("C", 5)])], lists: [list])
+        var prefs = Prefs(sectionOrder: ["C", "A", "B", "L"])
+        #expect(snap.order(prefs) == ["C", "A", "B", "L"])
+        prefs.sortsByEdited = true
+        #expect(snap.order(prefs) == ["B", "L", "C", "A"])
     }
 
     @Test func linksNameAPage() {
