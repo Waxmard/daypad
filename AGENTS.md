@@ -40,6 +40,8 @@ xcodegen generate >/dev/null && xcodebuild -project Daypad.xcodeproj -scheme Day
 - Use the simulator only. `make ios` and `make -C ios install` install on a physical iPhone, and `make mac` installs on the owner's Mac. Leave them to the repo owner.
 - Every new field on `Prefs` in `ios/Shared/Model.swift` must be optional, so existing `prefs.json` files still decode.
 - Daypad has other users. Rex, AeroSpace and Neovim behavior belongs in the owner's own config. Daypad only offers general hooks, such as `daypad://` links and `pad`.
+- Task, section and list screens should match. When you change spacing, text size or row actions on one, change the others too, or say why not.
+- Before you replace or move a view, list its gestures, haptics, menu actions and layout. Keep each one unless the request removes it, and report any you drop.
 - No code comments in Swift.
 - US spelling in code, strings and docs.
 - Conventional Commit subjects, for example `feat(ios): ...` or `fix: ...`.
