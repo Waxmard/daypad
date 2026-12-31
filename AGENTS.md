@@ -38,6 +38,7 @@ xcodegen generate >/dev/null && xcodebuild -project Daypad.xcodeproj -scheme Day
 
 - Pass `-disable-sandbox` and `-IDEPackageSupportDisableManifestSandbox=1` on the command line only. Never add them to `ios/project.yml` or a Makefile.
 - Use the simulator only. `make ios` and `make -C ios install` install on a physical iPhone, and `make mac` installs on the owner's Mac. Leave them to the repo owner.
+- After driving the simulator with `axe`, release any held touch, then stop the helper it leaves running: `pkill -f "axe hid-broker --udid <UDID>"`. Exit code 1 means none was running. Do this before you report done.
 - Every new field on `Prefs` in `ios/Shared/Model.swift` must be optional, so existing `prefs.json` files still decode.
 - Daypad has other users. Rex, AeroSpace and Neovim behavior belongs in the owner's own config. Daypad only offers general hooks, such as `daypad://` links and `pad`.
 - Task, section and list screens should match. When you change spacing, text size or row actions on one, change the others too, or say why not.

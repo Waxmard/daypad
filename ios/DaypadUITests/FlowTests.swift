@@ -92,6 +92,9 @@ final class FlowTests: PadCase {
         from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0)
         saved("Buy milk last") { $0.errands.map(\.text) == ["Call mom", "Plan trip", "Buy milk"] && $0.errands.allSatisfy { $0.depth == 0 } }
         XCTAssertGreaterThan(find("Buy milk").frame.minY, find("Plan trip").frame.maxY)
+        press("Tick Buy milk")
+        see("Untick Buy milk")
+        saved("Buy milk ticked after the drag") { $0.errands.contains { $0.text == "Buy milk" && $0.done } }
     }
 
     func testBench() {
