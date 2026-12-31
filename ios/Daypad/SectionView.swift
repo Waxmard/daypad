@@ -60,6 +60,7 @@ struct SectionGrid<Tile: View>: View {
     @State private var spot = CGPoint.zero
     @State private var edge = 0
     @State private var coloring: String?
+    @State private var drops = 0
     @Environment(\.prefs) private var prefs
     @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .headline) private var reach: CGFloat = 52
@@ -111,6 +112,7 @@ struct SectionGrid<Tile: View>: View {
     private var tiles: some View {
         ForEach(shown) { section in
             tile(section, move == nil ? nil : { step(section.name, $0) })
+                .id(drops)
                 .tint(prefs.color(section.name))
                 .contentShape(Rectangle())
                 .onTapGesture { open(section.name) }
@@ -199,6 +201,7 @@ struct SectionGrid<Tile: View>: View {
         } completion: {
             lifted = nil
             names = []
+            drops += 1
         }
         if order != sections.map(\.name) { move?(order) }
     }
@@ -270,6 +273,7 @@ struct SectionView: View {
     @State private var edge = 0
     @State private var rest: CGFloat?
     @State private var into: String?
+    @State private var drops = 0
     private static let hold = 0.4
     private static let inset: CGFloat = 15
     private static let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
@@ -294,6 +298,7 @@ struct SectionView: View {
                                 ForEach(display(rows), id: \.?.id) { row in
                                     if let card = row {
                                         CardRow(card: card, flip: flip, grip: grip(rows, in: section), menu: { menu($0, card, in: section) })
+                                            .id(drops)
                                             .padding(.horizontal, 16).padding(.vertical, Self.inset)
                                             .background(Theme.surface, in: Self.shape)
                                             .contentShape(.contextMenuPreview, Self.shape)
@@ -470,6 +475,7 @@ struct SectionView: View {
             guard !raised else { return }
             lifted = nil
             aim = nil
+            drops += 1
         }
         if let request { send(request) }
     }
