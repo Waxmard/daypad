@@ -187,8 +187,12 @@ enum Outline {
     static func label(_ lines: [String], _ row: Int, _ section: String) -> String? {
         guard let own = task(lines[row]) else { return nil }
         let start = lines[..<row].lastIndex(of: divider) ?? 0
-        let parent = lines[start..<row].reversed().lazy.compactMap(task).first { $0.depth < own.depth }
-        return Request.label(own.text, in: section, under: parent?.text ?? "")
+        var depth = own.depth, path: [String] = []
+        for up in lines[start..<row].reversed().lazy.compactMap(task) where up.depth < depth {
+            path.append(up.text)
+            depth = up.depth
+        }
+        return Request.label(own.text, in: section, under: path.reversed().joined(separator: Request.arrow))
     }
 
     private static func indent(_ line: String) -> Int { line.prefix { $0 == " " }.count }

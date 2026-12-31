@@ -66,7 +66,7 @@ struct DoneView: View {
         }
         let rows = shown.flatMap { d in
             d.sections.flatMap { s in
-                items(d, s).map { TaskRow(id: d.id + "\n" + $0.label, item: $0, card: d.id + "\n" + s.name, section: s.name, spot: d.spot) }
+                items(d, s).map { TaskRow(id: d.id + "\n" + $0.label, item: $0, card: d.id + "\n" + s.name, spot: d.spot) }
             }
         }
         Group {

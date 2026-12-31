@@ -130,9 +130,16 @@ enum Request {
     static func unbench(_ label: String, to section: String) -> String { "unbench\n\(label)\n\(section)\n" }
     static let divider = "\u{1E}"
     static func batch(_ parts: [String]) -> String { parts.joined(separator: divider + "\n") }
-    static func label(_ text: String, in section: String, under parent: String = "") -> String {
-        "\(text) (\(section)\(parent.isEmpty ? "" : " › \(parent)"))"
+    static let arrow = " › "
+    static func label(_ text: String, in section: String, under path: String = "") -> String {
+        "\(text) (\(section)\(path.isEmpty ? "" : arrow + path))"
     }
+}
+
+extension Snapshot.Item {
+    var trail: String { label.dropFirst(text.count).dropLast() + Request.arrow + text }
+
+    func child(_ name: String) -> String { "\(name)\(trail))" }
 }
 
 func squeeze(_ s: String) -> String {
@@ -282,6 +289,15 @@ struct Edit: Equatable, Identifiable {
         subs[..<i].lastIndex { $0.item.depth < subs[i].item.depth }
     }
 
+    private static func relabel(_ block: inout [Sub], under home: Snapshot.Item) {
+        var path = [home]
+        for j in block.indices where !block[j].item.label.isEmpty {
+            while path.count > 1, path[path.count - 1].depth >= block[j].item.depth { path.removeLast() }
+            block[j].item.label = path[path.count - 1].child(block[j].item.text)
+            path.append(block[j].item)
+        }
+    }
+
     private mutating func shift(_ i: Int, to at: Int, depth: Int) {
         let range = span(i), old = subs[i].item.label, before = up(i).map { subs[$0].id }
         var rest = subs
@@ -294,7 +310,7 @@ struct Edit: Equatable, Identifiable {
         if hop, !old.isEmpty {
             let home = parent?.item ?? top
             first.append(Request.nest([old], under: home.label))
-            block[0].item.label = Request.label(block[0].item.text, in: from, under: home.text)
+            Self.relabel(&block, under: home)
             var base = Snapshot.Section(name: from, tasks: [top] + was)
             base.nest(old, under: home.label)
             was = Array(base.tasks.dropFirst())
@@ -353,14 +369,14 @@ struct Edit: Equatable, Identifiable {
             let lift = block[0].item.depth - subs[up].item.depth
             let over = subs[..<up].last { $0.item.depth < subs[up].item.depth }
             for j in block.indices { block[j].item.depth -= lift }
-            block[0].item.label = Request.label(block[0].item.text, in: from, under: over?.item.text ?? top.text)
+            Self.relabel(&block, under: over?.item ?? top)
             subs.insert(contentsOf: block, at: span(up).upperBound)
             first.append(Request.promote([old]))
         } else {
             let text = squeeze(block[0].text)
             first += Self.diff(base.block(old).map { Array(base.tasks[$0]) } ?? [], block)
             first += fresh(block)
-            first.append(Request.promote([Request.label(text.isEmpty ? block[0].item.text : text, in: from, under: top.text)]))
+            first.append(Request.promote([top.child(text.isEmpty ? block[0].item.text : text)]))
         }
         base.promote(old)
         was = Array(base.tasks.dropFirst().prefix { $0.depth > top.depth })
@@ -379,7 +395,7 @@ struct Edit: Equatable, Identifiable {
     }
 
     private func fresh(_ rows: [Sub]) -> [String] {
-        var path = [(depth: top.depth, label: top.label, text: top.text)]
+        var path = [top]
         var hosts: [String] = [], kids: [String: [String]] = [:], ticks: [String] = []
         var all: [String: [String]] = [:], made: [String: [String]] = [:]
         var skip: Int?
@@ -390,7 +406,7 @@ struct Edit: Equatable, Identifiable {
             let up = path[path.count - 1]
             let typed = squeeze(row.text)
             let text = typed.isEmpty && !row.new ? row.item.text : typed
-            let label = Request.label(text, in: from, under: up.text)
+            let label = up.child(text)
             if row.new {
                 guard !text.isEmpty else { skip = row.item.depth; continue }
                 if kids[up.label] == nil { hosts.append(up.label) }
@@ -399,7 +415,7 @@ struct Edit: Equatable, Identifiable {
                 if row.item.done { ticks.append(label) }
             }
             all[up.label, default: []].append(label)
-            path.append((row.item.depth, label, text))
+            path.append(Snapshot.Item(text: text, done: row.item.done, depth: row.item.depth, label: label))
         }
         return hosts.flatMap { host in
             let now = all[host, default: []]
@@ -447,7 +463,6 @@ struct Edit: Equatable, Identifiable {
 
 struct Typed: Equatable, Sendable {
     var old: Snapshot.Item
-    var section: String
     var spot: Day.Spot?
     var text = ""
 
@@ -457,8 +472,12 @@ struct Typed: Equatable, Sendable {
 
     func moved(_ label: String) -> String {
         if label == old.label { return item.label }
-        let host = { (text: String) in " (\(section) › \(text))" }
-        return label.hasSuffix(host(old.text)) ? label.dropLast(host(old.text).count) + host(text) : label
+        for end in [")", Request.arrow] {
+            if let hit = label.range(of: old.trail + end, options: .backwards) {
+                return label.replacingCharacters(in: hit, with: item.trail + end)
+            }
+        }
+        return label
     }
 }
 
@@ -529,7 +548,7 @@ func placed(_ item: Snapshot.Item, _ drop: Drop, _ rows: [Card?], in section: Sn
         guard !card.benched, section.nests(item.label, under: parent), let host = card.tree(parent).first else { return nil }
         let nest = Request.nest([item.label], under: parent)
         guard at < now.count else { return nest }
-        now.insert(Request.label(item.text, in: section.name, under: host.text), at: at)
+        now.insert(host.child(item.text), at: at)
         return Request.batch([nest, Request.order(now)])
     }
 }
@@ -787,7 +806,7 @@ extension Snapshot.Section {
         var depth = tasks[at].depth
         var labels: [String] = []
         for item in tasks[..<at].reversed() where item.depth < depth {
-            labels.append(Request.label(tasks[at].text, in: name, under: item.text))
+            labels.append(item.child(tasks[at].text))
             depth = item.depth
         }
         return labels.isEmpty ? nil : Request.promote(labels)
@@ -797,7 +816,7 @@ extension Snapshot.Section {
         var path: [Snapshot.Item] = []
         for i in tasks.indices {
             path.removeAll { $0.depth >= tasks[i].depth }
-            tasks[i].label = Request.label(tasks[i].text, in: name, under: path.last?.text ?? "")
+            if let up = path.last { tasks[i].label = up.child(tasks[i].text) }
             path.append(tasks[i])
         }
     }

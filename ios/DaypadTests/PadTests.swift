@@ -62,8 +62,8 @@ struct PadTests {
         #expect(sections.map { [$0.name, $0.tag] } == [["Daypad", "personal"], ["Work stuff", "work"], ["Plain", ""]])
         #expect(sections[0].tasks == [
             Pad.Task(text: "mac script", done: false, depth: 0, parent: ""),
-            Pad.Task(text: "sub", done: false, depth: 1, parent: "mac script"),
-            Pad.Task(text: "done sub", done: true, depth: 1, parent: "mac script"),
+            Pad.Task(text: "sub", done: false, depth: 1, parent: "mac script", path: "mac script"),
+            Pad.Task(text: "done sub", done: true, depth: 1, parent: "mac script", path: "mac script"),
         ])
     }
 
@@ -241,13 +241,13 @@ struct PadTests {
         #expect(got == "# D\n## S\n- [ ] t\n  - [x] c\n  - [ ] a\n    - [ ] a1\nnote\n  - [ ] b\n  - [ ] c\n- [ ] u\n")
         let top = run("order\nu (S)\nt (S)\n", text).pad
         #expect(top == "# D\n## S\n- [ ] u\n- [ ] t\n  - [ ] a\n    - [ ] a1\n  - [ ] b\nnote\n  - [x] c\n  - [ ] c\n")
-        #expect(run("order\na1 (S › a)\na (S › t)\n", text).pad == text)
+        #expect(run("order\na1 (S › t › a)\na (S › t)\n", text).pad == text)
         #expect(run("order\n", text).pad == text)
     }
 
     @Test func promoteRequestMovesATaskUpOneLevel() {
         let text = "# D\n## S\n- [ ] t\n  - [ ] a\n    - [ ] a1\n  - [ ] b\nnote\n  - [x] c\n- [ ] u\n"
-        #expect(run("promote\na1 (S › a)\n", text).pad == "# D\n## S\n- [ ] t\n  - [ ] a\n  - [ ] a1\n  - [ ] b\nnote\n  - [x] c\n- [ ] u\n")
+        #expect(run("promote\na1 (S › t › a)\n", text).pad == "# D\n## S\n- [ ] t\n  - [ ] a\n  - [ ] a1\n  - [ ] b\nnote\n  - [x] c\n- [ ] u\n")
         #expect(run("promote\nb (S › t)\na (S › t)\n", text).pad == "# D\n## S\n- [ ] t\nnote\n  - [x] c\n- [ ] a\n  - [ ] a1\n- [ ] b\n- [ ] u\n")
         #expect(run("promote\nu (S)\ngone (S › t)\n", text).pad == text)
         #expect(run("promote\n", text).pad == text)
@@ -262,7 +262,7 @@ struct PadTests {
         let text = "# D\n## S\n- [ ] t\n  - [ ] a\n    - [ ] a1\n  - [ ] b\nnote\n- [ ] u\n  - [x] u1\n- [ ] v\n## R\n- [ ] r\n"
         #expect(run("nest\nt (S)\nv (S)\n", text).pad == "# D\n## S\n- [ ] t\n  - [ ] a\n    - [ ] a1\n  - [ ] b\n  - [ ] v\nnote\n- [ ] u\n  - [x] u1\n## R\n- [ ] r\n")
         #expect(run("nest\na (S › t)\nu (S)\n", text).pad == "# D\n## S\n- [ ] t\n  - [ ] a\n    - [ ] a1\n    - [ ] u\n      - [x] u1\n  - [ ] b\nnote\n- [ ] v\n## R\n- [ ] r\n")
-        #expect(run("nest\nt (S)\na1 (S › a)\n", text).pad == "# D\n## S\n- [ ] t\n  - [ ] a\n  - [ ] b\n  - [ ] a1\nnote\n- [ ] u\n  - [x] u1\n- [ ] v\n## R\n- [ ] r\n")
+        #expect(run("nest\nt (S)\na1 (S › t › a)\n", text).pad == "# D\n## S\n- [ ] t\n  - [ ] a\n  - [ ] b\n  - [ ] a1\nnote\n- [ ] u\n  - [x] u1\n- [ ] v\n## R\n- [ ] r\n")
         for request in ["nest\na (S › t)\nt (S)\n", "nest\nt (S)\nt (S)\ngone (S)\n", "nest\ngone (S)\nv (S)\n", "nest\nt (S)\n", "nest\n"] {
             #expect(run(request, text).pad == text)
         }
@@ -702,7 +702,7 @@ struct BoxTests {
         #expect(text(pad, in: root) == december)
         #expect(text(nov, in: root) == "# Dec 1\n\(d)- [x] a\n\n# Nov 12\n\(d)- [ ] a\n\n# Nov 12\n\(d)")
         let old = Snapshot.Item(text: "a", done: false, depth: 0, label: "a (Errands)")
-        _ = try Box.send(Typed(old: old, section: "Errands", spot: spots[0], text: "b"), root: root, now: now)
+        _ = try Box.send(Typed(old: old, spot: spots[0], text: "b"), root: root, now: now)
         #expect(text(pad, in: root) == "# Dec 4\n\(d)- [ ] a\n\n# Dec 1\n\(d)- [ ] b\n")
     }
 
@@ -891,7 +891,7 @@ struct BoxTests {
         let old = Snapshot.Item(text: "a", done: true, depth: 0, label: "a (Errands)")
         for spot in [nil, Day.Spot(file: "2026/12-december", back: 0, day: "Dec 3")] {
             #expect(throws: Pad.Lost.self) {
-                try Box.send(Typed(old: old, section: "Errands", spot: spot, text: "c"), root: root, now: now)
+                try Box.send(Typed(old: old, spot: spot, text: "c"), root: root, now: now)
             }
         }
         #expect(text(pad, in: root) == before)
@@ -950,6 +950,22 @@ struct BoxTests {
                          then: (["rye"], "Bread (Errands › Buy milk)", "Buy milk"), root: root, now: now, lost: twin)
         #expect(text(pad, in: root) == head
             + "- [ ] eggs\n  - [ ] brown\n  - [ ] dozen\n- [x] Buy milk\n  - [ ] oat\n  - [ ] Bread\n    - [ ] rye\n")
+    }
+
+    @Test func sameNamedParentsKeepTheirOwnSubtasks() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let now = on(2026, 12, 4), head = "# Dec 4\n## Work #work\n"
+        let one = "- [ ] Release 1\n  - [ ] Testing\n    - [ ] Unit tests\n", two = "- [ ] Release 2\n  - [ ] Testing\n"
+        try put(head + one + two, pad, in: root)
+        let label = "Unit tests (Work › Release 2 › Testing)"
+        _ = try Box.send(Request.sub("Unit tests", under: "Testing (Work › Release 2)"), then: (["Login"], label, "Testing"), root: root, now: now)
+        #expect(text(pad, in: root) == head + one + two + "    - [ ] Unit tests\n      - [ ] Login\n")
+        _ = try Box.send(Request.rename(label, to: "Checks"), root: root, now: now)
+        #expect(text(pad, in: root) == head + one + two + "    - [ ] Checks\n      - [ ] Login\n")
+        _ = try Box.send(Request.rename("Checks (Work › Release 2 › Testing)", to: "Unit tests"), root: root, now: now)
+        _ = try Box.send(Request.rm([label]), root: root, now: now)
+        #expect(text(pad, in: root) == head + one + two)
     }
 
     @Test func addingSubtasksWhereTheHomeIsGoneSavesNothing() throws {

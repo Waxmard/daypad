@@ -168,9 +168,9 @@ struct AddSheet: View {
         guard !trimmed.isEmpty else { return }
         let request = parent.isEmpty ? Request.add(trimmed, to: section, last: last) : Request.sub(trimmed, under: parent, last: last)
         let task = squeeze(trimmed), home = parent.isEmpty ? section : nil
-        let host = parents.first { $0.label == parent }?.text
-        let twin = Pad.Twin(task: task, home: host ?? section)
-        let more = kids.isEmpty ? nil : (kids: kids, label: Request.label(task, in: section, under: host ?? ""), home: host ?? section)
+        let host = parents.first { $0.label == parent }
+        let twin = Pad.Twin(task: task, home: host?.text ?? section)
+        let more = kids.isEmpty ? nil : (kids: kids, label: host?.child(task) ?? Request.label(task, in: section), home: host?.text ?? section)
         Task {
             do {
                 try await Task.detached {

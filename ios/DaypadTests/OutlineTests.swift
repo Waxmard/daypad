@@ -134,13 +134,13 @@ struct OutlineTests {
     }
 
     @Test func labelsMatchTheSnapshot() {
-        let lines = ["- [ ] a", "  - [ ] same", "- [ ] same", "note", "  - [x] c", bar, "  - [ ] d"]
-        let snapshot = Pad.snapshot(Pad.Files(pad: "# Dec 1\n## S\n" + lines[..<5].joined(separator: "\n")))
+        let lines = ["- [ ] a", "  - [ ] same", "- [ ] same", "note", "  - [x] c", "    - [ ] e", bar, "  - [ ] d"]
+        let snapshot = Pad.snapshot(Pad.Files(pad: "# Dec 1\n## S\n" + lines[..<6].joined(separator: "\n")))
         let expected = snapshot.groups.flatMap(\.sections).first { $0.name == "S" }?.tasks.map(\.label)
-        #expect([0, 1, 2, 4].compactMap { Outline.label(lines, $0, "S") } == expected)
+        #expect([0, 1, 2, 4, 5].compactMap { Outline.label(lines, $0, "S") } == expected)
         #expect(Outline.label(lines, 1, "S") == "same (S › a)")
-        #expect(Outline.label(lines, 6, "S") == "d (S)")
+        #expect(Outline.label(lines, 7, "S") == "d (S)")
         #expect(Outline.label(lines, 3, "S") == nil)
-        #expect(Outline.label(lines, 5, "S") == nil)
+        #expect(Outline.label(lines, 6, "S") == nil)
     }
 }
