@@ -132,14 +132,25 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: Daypad
+  DaypadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [DaypadUITests, Shared/Pad.swift, Shared/Box.swift, Shared/Model.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.waxmard.daypad.uitests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Daypad
 schemes:
   Daypad:
     build:
       targets:
         Daypad: all
         DaypadTests: [test]
+        DaypadUITests: [test]
     test:
-      targets: [DaypadTests]
+      targets: [DaypadTests, DaypadUITests]
   DaypadMac:
     build:
       targets:

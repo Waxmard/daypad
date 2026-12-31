@@ -19,8 +19,8 @@ enum Theme {
     static let bg = dynamic(0xFDF6E3, 0x2D353B)
     static let surface = dynamic(0xF4F0D9, 0x343F44)
     static let row = Color.clear
-    static let fg = dynamic(0x5C6A72, 0xD3C6AA)
-    static let muted = dynamic(0x646F67, 0xA0ABA3)
+    static let fg = dynamic(0x586670, 0xD3C6AA)
+    static let muted = dynamic(0x5F6A62, 0xA0ABA3)
     static let hues = [
         dynamic(0xD51D19, 0xE99092), dynamic(0xAE520C, 0xE69875), dynamic(0x8C6500, 0xDBBC7F),
         dynamic(0x647300, 0xA7C080), dynamic(0x257A5A, 0x83C092), dynamic(0x2D7399, 0x7FBBB3),
@@ -69,6 +69,14 @@ enum Theme {
     static func type(_ style: Font.TextStyle, _ weight: Font.Weight? = nil) -> Font { .system(style, weight: weight) }
     #endif
 
+    @MainActor static func motion(_ animation: Animation) -> Animation? {
+        #if os(macOS)
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation
+        #else
+        UIAccessibility.isReduceMotionEnabled ? nil : animation
+        #endif
+    }
+
     private static func dynamic(_ l: UInt32, _ d: UInt32) -> Color {
         #if os(macOS)
         Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(hex: d) : NSColor(hex: l) })
@@ -116,6 +124,7 @@ extension View {
     func spacedRows() -> some View { self }
     func sheetSized() -> some View { formStyle(.grouped).frame(minWidth: 440 * Theme.scale, minHeight: min(420 * Theme.scale, 640)) }
     func column(_ width: CGFloat = 680) -> some View { frame(maxWidth: width * Theme.scale).frame(maxWidth: .infinity) }
+    func fitted() -> some View { self }
 }
 #else
 extension View {
@@ -128,5 +137,10 @@ extension View {
     func spacedRows() -> some View { listRowSpacing(8) }
     func sheetSized() -> some View { self }
     func column(_ width: CGFloat = 680) -> some View { self }
+    func fitted() -> some View {
+        GeometryReader { space in
+            ScrollView { frame(maxWidth: .infinity, minHeight: space.size.height) }.scrollBounceBehavior(.basedOnSize)
+        }
+    }
 }
 #endif

@@ -25,6 +25,10 @@ struct TodayView: View {
     @AppStorage("textSize") private var textSize = 18.0
     @AppStorage("groupFilter") private var groupFilter = ""
     @State private var helping = false
+    @Environment(\.controlActiveState) private var active
+    private var startText: Color { active == .inactive ? Theme.fg : Theme.bg }
+    #else
+    private let startText = Theme.bg
     #endif
     @State private var prefs = Prefs()
     @State private var settled = false
@@ -179,6 +183,9 @@ struct TodayView: View {
                 #endif
             }
             .sensoryFeedback(trigger: buzz) { _, new in new.feedback }
+            .onChange(of: error ?? stuck) { _, text in
+                if let text { AccessibilityNotification.Announcement(text).post() }
+            }
             .themed(prefs)
     }
 
@@ -187,12 +194,14 @@ struct TodayView: View {
         case .noICloud:
             ContentUnavailableView("iCloud Drive is off", systemImage: "icloud.slash",
                                    description: Text("Sign in to iCloud and turn on iCloud Drive for Daypad."))
+                .fitted()
                 .paper()
         case .loading:
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).paper()
         case .empty where !clear:
             ContentUnavailableView("Checking iCloud…", systemImage: "icloud",
                                    description: Text("Looking for a pad from your other devices."))
+                .fitted()
                 .paper()
         case .empty:
             ContentUnavailableView {
@@ -200,8 +209,9 @@ struct TodayView: View {
             } description: {
                 Text("If you already use Daypad on another device, wait for iCloud to finish syncing.")
             } actions: {
-                Button("Start today's pad", action: start).buttonStyle(.borderedProminent)
+                Button(action: start) { Text("Start today's pad").foregroundStyle(startText) }.buttonStyle(.borderedProminent)
             }
+            .fitted()
             .paper()
             .safeAreaInset(edge: .bottom) { status() }
         case .ready(let snapshot):
@@ -293,7 +303,7 @@ struct TodayView: View {
     }
 
     private func show(_ n: Int, in section: String) {
-        withAnimation(.snappy) { _ = update(prefs.showing(n, in: section)) }
+        withAnimation(Theme.motion(.snappy)) { _ = update(prefs.showing(n, in: section)) }
     }
     #endif
 
@@ -526,7 +536,7 @@ struct TodayView: View {
         defer { writes += 1 }
         do {
             let new = try await Task.detached(operation: work).value
-            withAnimation(animated ? .default : nil) { state = new }
+            withAnimation(animated ? Theme.motion(.default) : nil) { state = new }
             error = nil
             feel(feedback)
             WidgetCenter.shared.reloadAllTimelines()

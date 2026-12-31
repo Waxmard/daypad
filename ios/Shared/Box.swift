@@ -22,7 +22,7 @@ enum Box {
 
     static func root() -> URL? {
         #if targetEnvironment(simulator) || (os(macOS) && DEBUG)
-        let fixture = URL(fileURLWithPath: "/tmp/daypad-box")
+        let fixture = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DAYPAD_BOX"] ?? "/tmp/daypad-box")
         if FileManager.default.fileExists(atPath: fixture.path) { return fixture }
         #endif
         guard let base = FileManager.default.url(forUbiquityContainerIdentifier: container) else { return nil }

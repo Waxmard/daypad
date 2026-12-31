@@ -15,6 +15,7 @@ struct AddSheet: View {
     @AppStorage("addsLast") private var addsLast = ""
     @FocusState private var focused: Bool
     @Environment(\.prefs) private var prefs
+    @ScaledMetric(relativeTo: .caption2) private var mark: CGFloat = 12
 
     init(groups: [Snapshot.Group], section: String?, list: Bool, feel: @escaping (SensoryFeedback) -> Void) {
         self.groups = groups
@@ -84,9 +85,9 @@ struct AddSheet: View {
                                         Image(systemName: picked ? "checkmark" : "circle.fill")
                                             .font(Theme.type(.caption2, .bold))
                                             .foregroundStyle(picked ? Theme.fg : prefs.color(s.name))
-                                            .frame(width: 12)
+                                            .frame(width: mark * max(1, Theme.scale * 14 / 18))
                                             .accessibilityHidden(true)
-                                        Text(s.name).font(Theme.type(.subheadline)).lineLimit(1).foregroundStyle(Theme.fg)
+                                        Text(s.name).font(Theme.type(.subheadline)).multilineTextAlignment(.leading).foregroundStyle(Theme.fg)
                                     }
                                     .padding(.horizontal, 12)
                                     .frame(minHeight: 40)
@@ -113,6 +114,9 @@ struct AddSheet: View {
                 parent = parents.contains(where: { $0.label == lastParent }) ? lastParent : ""
             }
             .onChange(of: section) { last = lows.contains(section) }
+            .onChange(of: error) { _, text in
+                if let text { AccessibilityNotification.Announcement(text).post() }
+            }
             .navigationTitle(fixed ? "Add to \(section)" : "Add Task")
             .inlineTitle()
             .toolbar {
@@ -186,6 +190,9 @@ private struct Wrap: Layout {
     }
 
     private func frames(_ subviews: Subviews, _ width: CGFloat) -> [CGRect] {
-        wrapped(subviews.map { $0.sizeThatFits(.unspecified) }, width: width, spacing: 8)
+        wrapped(subviews.map { view in
+            let size = view.sizeThatFits(.unspecified)
+            return size.width > width ? view.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
+        }, width: width, spacing: 8)
     }
 }

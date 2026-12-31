@@ -54,38 +54,49 @@ struct TasksProvider: TimelineProvider {
 struct TasksView: View {
     let entry: TasksEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        VStack(alignment: .leading, spacing: family == .systemMedium ? 4 : 6) {
+        Group {
             if let day = entry.day {
-                if family == .systemSmall { overview(day) } else { list(day) }
+                let most = family == .systemSmall ? 2 : family == .systemLarge ? 10 : 4
+                ViewThatFits(in: .vertical) {
+                    ForEach(Array((0...most).reversed()), id: \.self) { count in
+                        VStack(alignment: .leading, spacing: family == .systemMedium ? 4 : 6) {
+                            if family == .systemSmall { overview(day, count) } else { list(day, count) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
             } else {
                 Text("Open Daypad once")
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .themed(entry.prefs)
         .containerBackground(Theme.bg, for: .widget)
     }
 
-    @ViewBuilder private func overview(_ day: String) -> some View {
+    @ViewBuilder private func overview(_ day: String, _ count: Int) -> some View {
         Text(day).font(.headline)
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text("\(entry.open)").font(.system(size: 44, weight: .bold, design: .rounded))
             Text("open").font(.caption).foregroundStyle(Theme.muted)
         }
-        ForEach(entry.counts.prefix(2)) { c in
+        ForEach(entry.counts.prefix(count)) { c in
             HStack {
-                Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(entry.prefs.color(c.name))
+                Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(entry.prefs.color(c.name)).accessibilityHidden(true)
                 Text(c.name).lineLimit(1)
                 Spacer(minLength: 0)
                 Text("\(c.open)").foregroundStyle(Theme.muted)
             }
             .font(.caption)
+            .accessibilityElement(children: .combine)
         }
         Spacer(minLength: 0)
     }
 
-    @ViewBuilder private func list(_ day: String) -> some View {
+    @ViewBuilder private func list(_ day: String, _ count: Int) -> some View {
         HStack {
             Text(day).font(.headline)
             Text("\(entry.open) open").font(.caption).foregroundStyle(Theme.muted)
@@ -93,19 +104,29 @@ struct TasksView: View {
             Link(destination: URL(string: "daypad://add")!) {
                 Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
                     .frame(width: 44, alignment: .trailing).contentShape(Rectangle())
+                    .accessibilityLabel("Add task")
             }
         }
         if entry.rows.isEmpty {
             Text("No open tasks").foregroundStyle(Theme.muted)
         }
-        let shown = Array(entry.rows.prefix(family == .systemLarge ? 10 : 4).enumerated())
-        ForEach(shown, id: \.offset) { _, row in
+        ForEach(Array(entry.rows.prefix(count).enumerated()), id: \.offset) { _, row in
             HStack {
-                Image(systemName: "circle").foregroundStyle(entry.prefs.color(row.section))
+                Image(systemName: "circle").foregroundStyle(entry.prefs.color(row.section)).accessibilityHidden(true)
                 Text(row.text).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
-                Text(row.section).font(.caption2).foregroundStyle(Theme.muted).lineLimit(1)
+                let section = Text(row.section).font(.caption2).foregroundStyle(Theme.muted).lineLimit(1)
+                if size > .large {
+                    ViewThatFits(in: .horizontal) {
+                        section
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                } else {
+                    section
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(row.text), \(row.section)")
         }
         Spacer(minLength: 0)
     }

@@ -8,12 +8,12 @@ Guidance for AI agents working in this repository.
 - `ios/DaypadMac/`: the Mac app's sidebar, text pages for the Tasks page's panes, sections and lists (built on the `swift-vim-mode` package), row keys, in-row typing and shortcut list.
 - `ios/DaypadWidget/`: the iPhone widget.
 - `ios/PadCLI/`: the `pad` command (`list`, `add`, `tick`, `untick`, `rm`).
-- `ios/Shared/`: code shared by all of them. `ios/DaypadTests/`: unit tests.
+- `ios/Shared/`: code shared by all of them. `ios/DaypadTests/`: unit tests. `ios/DaypadUITests/`: iPhone UI tests and the accessibility audit at the largest text size.
 - [docs/sync.md](docs/sync.md): the file layout and how the apps and `pad` start days and merge conflicts. Read it before changing `ios/Shared/Box.swift` or `ios/Shared/Pad.swift`.
 
 ## Commands
 
-- `make test`: run the unit tests in the iPhone simulator. CI runs it on every pull request and push to `main`.
+- `make test`: run the unit and UI tests in the iPhone simulator. CI runs it on every pull request and push to `main`.
 - `make mac`: build, install and open `Daypad.app`, and install `pad`.
 
 ## Build and test

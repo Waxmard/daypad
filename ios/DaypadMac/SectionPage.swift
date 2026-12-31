@@ -18,7 +18,7 @@ struct SectionPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let section {
-                Text(section.name).font(Theme.type(.largeTitle, .bold)).foregroundStyle(prefs.color(name)).lineLimit(1).accessibilityAddTraits(.isHeader)
+                Text(section.name).font(Theme.type(.largeTitle, .bold)).foregroundStyle(prefs.color(name)).lineLimit(2).accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal)
                     .column()

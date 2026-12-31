@@ -4,14 +4,15 @@ import SwiftUI
 struct SectionTile: View {
     let section: Snapshot.Section
     let step: ((Int) -> Void)?
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let left = section.tasks.filter { $0.depth == 0 }.count
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 6) {
-                Text(section.name).font(Theme.type(.headline)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(section.name).font(Theme.type(.headline)).lineLimit(size.isAccessibilitySize ? nil : 2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                if step != nil { Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true) }
+                if step != nil { Handle() }
             }
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -60,21 +61,25 @@ struct SectionGrid<Tile: View>: View {
     @State private var edge = 0
     @State private var coloring: String?
     @Environment(\.prefs) private var prefs
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .headline) private var reach: CGFloat = 52
 
     private var shown: [Snapshot.Section] { ranked(sections, names, by: \.name) }
+    private var tall: Bool { stacked || size.isAccessibilitySize }
 
     var body: some View {
+        let head = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack {
+                    head {
                         Text(summary).font(Theme.type(.subheadline)).foregroundStyle(Theme.muted)
-                        Spacer(minLength: 0)
+                        if !size.isAccessibilitySize { Spacer(minLength: 0) }
                         SortMenu(update: update)
                     }
                     Group {
-                        if stacked {
-                            VStack(spacing: 20) { tiles }
+                        if tall {
+                            VStack(spacing: stacked ? 20 : 12) { tiles }
                         } else {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 138), spacing: 12)], spacing: 12) { tiles }
                         }
@@ -94,7 +99,7 @@ struct SectionGrid<Tile: View>: View {
                     let order = shown.map(\.name)
                     let next = edge < 0 ? order.last { frames.at[$0].map { $0.minY < port.minY - 1 } ?? false }
                         : order.first { frames.at[$0].map { $0.maxY > port.maxY + 1 } ?? true }
-                    if let next { withAnimation(.linear(duration: 0.25)) { proxy.scrollTo(next, anchor: edge < 0 ? .top : .bottom) } }
+                    if let next { withAnimation(Theme.motion(.linear(duration: 0.25))) { proxy.scrollTo(next, anchor: edge < 0 ? .top : .bottom) } }
                     guard (try? await Task.sleep(for: .seconds(0.3))) != nil, edge != 0, raised else { return }
                     settle()
                 }
@@ -140,13 +145,14 @@ struct SectionGrid<Tile: View>: View {
     private var layer: some View {
         GeometryReader { geo in
             let origin = geo.frame(in: .global).origin
+            let height = max(52, min(reach, 88))
             if move != nil {
                 ForEach(shown) { section in
                     if let frame = frames.at[section.name] {
-                        Color.clear.frame(width: 52, height: 52).contentShape(Rectangle())
+                        Color.clear.frame(width: 52, height: height).contentShape(Rectangle())
                             .gesture(Lift { drag(section.name, to: $0) } ended: { drop() })
                             .onTapGesture {}
-                            .position(x: frame.maxX - 26 - origin.x, y: frame.minY + 26 - origin.y)
+                            .position(x: frame.maxX - 26 - origin.x, y: frame.minY + height / 2 - origin.y)
                             .accessibilityHidden(true)
                     }
                 }
@@ -169,7 +175,7 @@ struct SectionGrid<Tile: View>: View {
             home = CGPoint(x: frame.midX, y: frame.midY)
             start = point
             lifted = name
-            withAnimation(.snappy) { raised = true }
+            withAnimation(Theme.motion(.snappy)) { raised = true }
         }
         guard lifted == name else { return }
         spot = CGPoint(x: home.x + point.x - start.x, y: home.y + point.y - start.y)
@@ -178,16 +184,16 @@ struct SectionGrid<Tile: View>: View {
     }
 
     private func settle() {
-        guard let name = lifted, let to = tileIndex(name, at: spot, frames.at, shown.map(\.name), stacked: stacked) else { return }
+        guard let name = lifted, let to = tileIndex(name, at: spot, frames.at, shown.map(\.name), stacked: tall) else { return }
         let next = shifted(name, to: to)
-        if next != shown.map(\.name) { withAnimation(.snappy) { names = next } }
+        if next != shown.map(\.name) { withAnimation(Theme.motion(.snappy)) { names = next } }
     }
 
     private func drop() {
         guard let name = lifted else { return }
         edge = 0
         let order = shown.map(\.name)
-        withAnimation(.snappy) {
+        withAnimation(Theme.motion(.snappy)) {
             spot = frames.at[name].map { CGPoint(x: $0.midX, y: $0.midY) } ?? spot
             raised = false
         } completion: {
@@ -228,6 +234,18 @@ struct Lift: UIGestureRecognizerRepresentable {
     }
 }
 
+private struct PageTitle: View {
+    let name: String
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        Text(name).font(Theme.type(.largeTitle, .bold)).lineLimit(size.isAccessibilitySize ? nil : 1).accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+    }
+}
+
 struct SectionView: View {
     let section: Snapshot.Section?
     let shelf: [Card]
@@ -262,14 +280,13 @@ struct SectionView: View {
         let rows = section.map(self.rows) ?? []
         VStack(spacing: 0) {
             if let section {
-                Text(section.name).font(Theme.type(.largeTitle, .bold)).lineLimit(1).accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
+                PageTitle(name: section.name)
                 if rows.isEmpty {
                     ContentUnavailableView(
                         section.tasks.isEmpty ? "No tasks yet" : "All done",
                         systemImage: "checkmark.circle",
                         description: Text(section.tasks.isEmpty ? "Use + to add one." : "Finished tasks are in the Done tab."))
+                        .fitted()
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -300,7 +317,7 @@ struct SectionView: View {
                                 let shown = display(rows)
                                 let seen = shown.indices.filter { box(shown[$0])?.intersects(port) == true }
                                 if let k = edge < 0 ? seen.first.map({ $0 - 1 }) : seen.last.map({ $0 + 1 }), shown.indices.contains(k) {
-                                    withAnimation(.linear(duration: 0.25)) { proxy.scrollTo(shown[k]?.id, anchor: edge < 0 ? .top : .bottom) }
+                                    withAnimation(Theme.motion(.linear(duration: 0.25))) { proxy.scrollTo(shown[k]?.id, anchor: edge < 0 ? .top : .bottom) }
                                 }
                                 guard (try? await Task.sleep(for: .seconds(0.3))) != nil, edge != 0, raised, let lifted else { return }
                                 settle(lifted, rows, in: section)
@@ -315,6 +332,7 @@ struct SectionView: View {
             } else {
                 ContentUnavailableView("Section not found", systemImage: "questionmark.folder",
                                        description: Text("This section is no longer in today's tasks."))
+                    .fitted()
             }
         }
         .column()
@@ -370,7 +388,7 @@ struct SectionView: View {
             }
             .font(Theme.type(.footnote))
             .foregroundStyle(Theme.muted)
-            .frame(height: 32)
+            .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -407,7 +425,7 @@ struct SectionView: View {
 
     private func settle(_ item: Snapshot.Item, _ rows: [Card?], in section: Snapshot.Section, joining: Set<String>? = nil) {
         let next = target(item, rows, in: section, into: joining ?? Set([into].compactMap { $0 }))
-        if next != aim { withAnimation(.snappy) { aim = next } }
+        if next != aim { withAnimation(Theme.motion(.snappy)) { aim = next } }
         if case .under(let parent, _) = next {
             into = rows.compactMap { $0 }.first { !$0.tree(parent).isEmpty }?.id
         } else {
@@ -426,7 +444,7 @@ struct SectionView: View {
             spot = home
             rest = spot.y
             into = nil
-            withAnimation(.snappy) {
+            withAnimation(Theme.motion(.snappy)) {
                 raised = true
                 aim = target(real, rows, in: section, into: [])
             }
@@ -445,7 +463,7 @@ struct SectionView: View {
         edge = 0
         rest = nil
         into = nil
-        withAnimation(.snappy) {
+        withAnimation(Theme.motion(.snappy)) {
             spot = CGPoint(x: port.midX, y: frames[held.label]?.midY ?? spot.y)
             raised = false
         } completion: {
@@ -515,11 +533,10 @@ struct ListView: View {
     var body: some View {
         let cards = cards
         VStack(spacing: 0) {
-            Text(section.name).font(Theme.type(.largeTitle, .bold)).lineLimit(1).accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
+            PageTitle(name: section.name)
             if cards.isEmpty {
                 ContentUnavailableView("No items yet", systemImage: "list.bullet", description: Text("Use + to add one."))
+                    .fitted()
             } else {
                 List {
                     ForEach(cards) { card in
@@ -569,6 +586,7 @@ struct Swatches: View {
                     Image(systemName: prefs.hue(name) == i ? "checkmark.circle.fill" : "circle.fill")
                         .font(Theme.type(.title))
                         .foregroundStyle(Theme.hues[i])
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Theme.hueNames[i])

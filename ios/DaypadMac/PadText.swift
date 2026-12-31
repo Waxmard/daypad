@@ -1,3 +1,4 @@
+import Accessibility
 import AppKit
 import VimMode
 
@@ -35,6 +36,7 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
     private var steady = false
     private var again: () -> Void = { Rows.beep() }
     private var later: (() -> Void)?
+    private var told = -1
 
     private static let clip: Set<String> = ["y", "d", "c", "x", "s", "D", "C"]
     private static let words: Set<String> = ["w", "W", "b", "B", "e", "E"]
@@ -44,7 +46,67 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
         layoutManager?.delegate = self
         textContainer?.lineFragmentPadding = 0
         onEdit = { [unowned self] range, new in edited(range, new) }
-        setAccessibilityLabel("Tasks")
+    }
+
+    private var spoken: String { lines.map(Outline.spoken).joined(separator: "\n") }
+    private func spoken(_ range: NSRange) -> String {
+        let text = spoken as NSString
+        return text.substring(with: NSIntersectionRange(range, NSRange(location: 0, length: text.length)))
+    }
+
+    override func accessibilityValue() -> String? { spoken }
+    override func accessibilityString(for range: NSRange) -> String? { spoken(range) }
+    override func accessibilitySelectedText() -> String? { spoken(selectedRange()) }
+    override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
+        guard let text = super.accessibilityAttributedString(for: range) else { return nil }
+        let words = spoken(range) as NSString
+        guard words.length == text.length else { return text }
+        let out = NSMutableAttributedString()
+        text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { look, part, _ in
+            out.append(NSAttributedString(string: words.substring(with: part), attributes: look))
+        }
+        return out
+    }
+    override func accessibilityLabel() -> String? { home.isEmpty ? "Tasks" : "\(home) \(boxes ? "tasks" : "items")" }
+    override func accessibilityPlaceholderValue() -> String? { blank ? boxes ? "Add a task" : "Add an item" : nil }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        guard isEditable else { return super.accessibilityCustomActions() }
+        func action(_ name: String, _ run: @escaping () -> Void) -> NSAccessibilityCustomAction {
+            NSAccessibilityCustomAction(name: name) { run(); return true }
+        }
+        let here = line
+        var out: [NSAccessibilityCustomAction] = []
+        if boxes, let box = Outline.item(lines[here])?.box {
+            out.append(action(box == "x" ? "Untick" : "Tick") { [unowned self] in tick() })
+        }
+        if folds.contains(where: { $0.head == here }) {
+            out.append(action("\(folded(here) == nil ? "Hide" : "Show") \(boxes ? "Subtasks" : "Details")") { [unowned self] in foldHere() })
+        }
+        if !pane, lines.contains(Outline.divider) {
+            out.append(action("\(benchHidden ? "Show" : "Hide") Bench Tasks") { [unowned self] in toggleBench() })
+        }
+        return out
+    }
+
+    private func say(_ text: String) {
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+        var words = AttributedString(text)
+        words.accessibilitySpeechAnnouncementPriority = .low
+        AccessibilityNotification.Announcement(words).post()
+    }
+
+    private func tell() {
+        let here = line
+        guard !quiet, focused, here != told else { return }
+        told = here
+        var parts: [String] = []
+        if let indent = Outline.item(lines[here])?.indent, indent > 1 { parts.append("Level \(indent / 2 + 1)") }
+        if lines[..<here].contains(Outline.divider) { parts.append("On the bench") }
+        if folded(here) != nil, let fold = folds.first(where: { $0.head == here }), let count = Self.count(lines, fold, boxes: boxes) {
+            parts.append(boxes ? "\(count.replacing("/", with: " of ")) subtasks done, hidden" : "\(count) \(count == "1" ? "detail" : "details"), hidden")
+        }
+        if !parts.isEmpty { say(parts.joined(separator: ", ")) }
     }
 
     func setVim(_ on: Bool) {
@@ -224,6 +286,7 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
         }
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         needsDisplay = true
+        tell()
     }
 
     func foldHere() {
@@ -239,6 +302,7 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
         for f in list { if close { closed.insert(f.key) } else { closed.remove(f.key) } }
         refold()
         if shown(line) != line { go(shown(line)) }
+        if !list.isEmpty { say("\(boxes ? "Subtasks" : "Details") \(close ? "hidden" : "shown")") }
     }
 
     func go(_ row: Int, column: Int = 0) {
@@ -467,10 +531,12 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
     }
     func tick() {
         guard boxes else { return Rows.beep() }
+        let was = lines
         each { lines, i in
             let open = Outline.item(lines[i])?.box == " "
             return (Outline.tick(lines, i), open ? Outline.block(lines, i).upperBound : i + 1)
         }
+        if lines != was { say(Outline.spoken(lines[line]).trimmingCharacters(in: .whitespaces)) }
     }
     func remove() {
         each { lines, i in lines[i] == Outline.divider ? (nil, i + 1) : (Outline.remove(lines, i), i) }
@@ -1254,6 +1320,7 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
         quietly { load(text) }
         loading = false
         self.closed = closed
+        told = -1
         refold()
         restyle()
     }

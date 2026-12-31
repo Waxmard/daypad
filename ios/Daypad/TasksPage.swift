@@ -39,6 +39,14 @@ struct TasksPage: View {
     }
 }
 
+struct Handle: View {
+    var body: some View {
+        Image(systemName: "line.3.horizontal").foregroundStyle(Theme.muted)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct SectionCard: View {
     let section: Snapshot.Section
     let kept: String?
@@ -47,16 +55,17 @@ private struct SectionCard: View {
     let open: () -> Void
     let step: ((Int) -> Void)?
     let show: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let left = section.openCount
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(section.name).font(Theme.type(.headline)).lineLimit(1)
+                    Text(section.name).font(Theme.type(.headline)).lineLimit(size.isAccessibilitySize ? nil : 1)
                         .accessibilityLabel("\(section.name), \(left) open")
                         .accessibilityHint("Opens the section")
-                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAddTraits([.isButton, .isHeader])
                         .accessibilityAction { open() }
                         .accessibilityActions {
                             if let step {
@@ -75,7 +84,7 @@ private struct SectionCard: View {
                         .foregroundStyle(left == 0 ? AnyShapeStyle(Theme.muted) : AnyShapeStyle(.tint))
                         .fixedSize()
                         .accessibilityHidden(true)
-                    if step != nil { Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true) }
+                    if step != nil { Handle() }
                 }
                 ForEach(section.upcoming(limit, kept: kept)) { CardRow(card: $0, flip: tick, tap: open) }
             }
@@ -103,6 +112,7 @@ struct FilterMenu: View {
             Label("Filter", systemImage: picked.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
         }
         .staysOpen()
+        .accessibilityValue(picked.isEmpty ? "All" : picked.sorted().joined(separator: ", "))
     }
 
     private func row(_ name: String) -> some View {
@@ -239,37 +249,22 @@ struct CardRow: View {
     var tap: (() -> Void)?
     var list = false
     var menu: ((Snapshot.Item) -> RowMenu)?
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var big: Bool { size.isAccessibilitySize }
 
     var body: some View {
         let item = card.top
         let open = !Router.shared.folded.contains(card.id)
+        let line = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: list ? .firstTextBaseline : .center, spacing: 12))
         VStack(alignment: .leading, spacing: 8) {
             row(item) {
                 if !list { TickButton(item: item) { flip(item) } }
-                title(item).font(Theme.type(.body))
-                Spacer(minLength: 0)
-                if card.benched {
-                    Image(systemName: "chair.lounge").font(Theme.type(.footnote)).foregroundStyle(Theme.muted)
-                        .accessibilityLabel("On the Bench")
-                }
-                if card.children > 0 {
-                    Button {
-                        withAnimation(.snappy) { Router.shared.folded.formSymmetricDifference([card.id]) }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(list ? "\(card.children)" : "\(card.childrenDone)/\(card.children)").font(Theme.type(.footnote).monospacedDigit())
-                            if !card.subs.isEmpty {
-                                Image(systemName: open ? "chevron.down" : "chevron.right").font(Theme.type(.caption2, .semibold))
-                            }
-                        }
-                        .foregroundStyle(Theme.muted)
-                        .frame(minWidth: 44, minHeight: 28, alignment: .trailing)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(card.subs.isEmpty)
-                    .accessibilityLabel("\(list ? "Details" : "Subtasks") of \(item.text)")
-                    .accessibilityValue("\(list ? "\(card.children)" : "\(card.childrenDone) of \(card.children) done"), \(open ? "expanded" : "collapsed")")
+                line {
+                    title(item).font(Theme.type(.body)).frame(maxWidth: big ? .infinity : nil, alignment: .leading)
+                    if !big { Spacer(minLength: 0) }
+                    if card.benched || card.children > 0 { extras(item, open) }
                 }
             }
             if open {
@@ -290,6 +285,34 @@ struct CardRow: View {
         }
     }
 
+    private func extras(_ item: Snapshot.Item, _ open: Bool) -> some View {
+        HStack(spacing: 12) {
+            if card.benched {
+                Image(systemName: "chair.lounge").font(Theme.type(.footnote)).foregroundStyle(Theme.muted)
+                    .accessibilityLabel("On the Bench")
+            }
+            if card.children > 0 {
+                Button {
+                    withAnimation(Theme.motion(.snappy)) { Router.shared.folded.formSymmetricDifference([card.id]) }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(list ? "\(card.children)" : "\(card.childrenDone)/\(card.children)").font(Theme.type(.footnote).monospacedDigit())
+                        if !card.subs.isEmpty {
+                            Image(systemName: open ? "chevron.down" : "chevron.right").font(Theme.type(.caption2, .semibold))
+                        }
+                    }
+                    .foregroundStyle(Theme.muted)
+                    .frame(minWidth: 44, minHeight: 28, alignment: big ? .leading : .trailing)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(card.subs.isEmpty)
+                .accessibilityLabel("\(list ? "Details" : "Subtasks") of \(item.text)")
+                .accessibilityValue("\(list ? "\(card.children)" : "\(card.childrenDone) of \(card.children) done"), \(open ? "expanded" : "collapsed")")
+            }
+        }
+    }
+
     @ViewBuilder private func held(_ item: Snapshot.Item, _ line: some View) -> some View {
         if let menu {
             line
@@ -304,9 +327,12 @@ struct CardRow: View {
 
     private func title(_ item: Snapshot.Item) -> some View {
         Text(item.text)
-            .lineLimit(tap == nil ? nil : 2)
+            .lineLimit(tap == nil || big ? nil : 2)
             .strikethrough(item.done)
             .foregroundStyle(item.done ? Theme.muted : Theme.fg)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(tap != nil ? "Opens the section" : list ? "Edits the item" : "Edits the task")
+            .accessibilityAction { press() }
             .accessibilityActions {
                 ForEach(Array((grip?.actions(item) ?? []).enumerated()), id: \.offset) { _, action in
                     Button(action.move.rawValue) { grip?.send(action.request) }
@@ -314,20 +340,20 @@ struct CardRow: View {
             }
     }
 
+    private func press() {
+        guard grip?.lifted == nil else { return }
+        if let tap { tap() } else { Router.shared.editing = card.top.label }
+    }
+
     @ViewBuilder private func row(_ item: Snapshot.Item, @ViewBuilder _ content: () -> some View) -> some View {
         let line = HStack(alignment: list ? .firstTextBaseline : .center, spacing: 12) {
             content()
             if grip != nil {
-                Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
-                    .frame(width: 36, height: 28)
-                    .accessibilityHidden(true)
+                Handle().frame(width: 36, height: 28)
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture {
-            guard grip?.lifted == nil else { return }
-            if let tap { tap() } else { Router.shared.editing = card.top.label }
-        }
+        .onTapGesture { press() }
         if let grip {
             line
                 .background(TintShapeStyle().opacity(grip.target == item.label ? 0.25 : 0), in: RoundedRectangle(cornerRadius: 8).inset(by: -6))
@@ -343,11 +369,13 @@ struct CardRow: View {
 struct SectionChip: View {
     let name: String
     @Environment(\.prefs) private var prefs
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        Text(name).font(Theme.type(.caption, .semibold)).lineLimit(1)
+        Text(name).font(Theme.type(.caption, .semibold)).lineLimit(size.isAccessibilitySize ? nil : 1)
             .padding(.horizontal, 7).padding(.vertical, 2)
             .washed(prefs.color(name), in: RoundedRectangle(cornerRadius: 6))
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -355,14 +383,16 @@ struct TickButton: View {
     let item: Snapshot.Item
     var small = false
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var still
     private var x: CGFloat { small ? 12 : 10 }
     private var y: CGFloat { small ? 4 : 8 }
 
     var body: some View {
         Button(action: action) {
             Image(systemName: item.done ? "checkmark.circle.fill" : "circle").font(Theme.type(small ? .body : .title3)).foregroundStyle(.tint)
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.bounce, value: item.done)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .contentTransition(still ? .identity : .symbolEffect(.replace))
+                .symbolEffect(.bounce, value: !still && item.done)
                 .swell(x, y)
                 .contentShape(Rectangle())
         }

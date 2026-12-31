@@ -112,7 +112,8 @@ struct EditSheet: View {
                             }
                             Button(role: .destructive) { draft.remove(sub.id) } label: { Label("Delete", systemImage: "trash") }
                         } label: {
-                            Label("Actions for \(sub.text)", systemImage: "ellipsis.circle").labelStyle(.iconOnly).swell(10, 8)
+                            Label("Actions for \(sub.text)", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility1).swell(10, 8)
                         }
                         .swell(-10, -8)
                         .buttonStyle(.borderless)
