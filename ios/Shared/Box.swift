@@ -22,7 +22,7 @@ enum Box {
 
     static func root() -> URL? {
         #if targetEnvironment(simulator) || (os(macOS) && DEBUG)
-        let fixture = URL(fileURLWithPath: "/tmp/daypad-box")
+        let fixture = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DAYPAD_BOX"] ?? "/tmp/daypad-box")
         if FileManager.default.fileExists(atPath: fixture.path) { return fixture }
         #endif
         guard let base = FileManager.default.url(forUbiquityContainerIdentifier: container) else { return nil }
@@ -74,7 +74,9 @@ enum Box {
     }
 
     static func send(
-        _ request: String, item: Snapshot.Item? = nil, task: Snapshot.Item? = nil, root: URL? = root(), now: Date = .now, lost: Error? = nil
+        _ request: String, then more: (kids: [String], label: String, home: String)? = nil,
+        item: Snapshot.Item? = nil, task: Snapshot.Item? = nil,
+        root: URL? = root(), now: Date = .now, lost: Error? = nil
     ) throws -> State {
         guard let root else { throw CocoaError(.fileNoSuchFile) }
         lock.lock()
@@ -83,8 +85,13 @@ enum Box {
         guard let pad = pads(root).last, let text = read(pad) else { throw CocoaError(.fileNoSuchFile) }
         let was = try files(root, text)
         if let task, try !Pad.has(was, task.label) { throw Pad.Lost(task: task.text) }
-        let new = try item.map { try Pad.patch(was, $0, request) } ?? Pad.apply(request, to: was)
-        if new == was, let lost { throw lost }
+        let added = try item.map { try Pad.patch(was, $0, request) } ?? Pad.apply(request, to: was)
+        if added == was, let lost { throw lost }
+        var new = added
+        if let more {
+            guard try Pad.has(added, more.label) || Pad.has(.init(pad: added.lists), more.label) else { throw Pad.Lost(task: more.home) }
+            new = Pad.apply(Request.sub(more.kids.joined(separator: "\n"), under: more.label, last: true), to: added)
+        }
         try store(new, was: was, root: root, pad: pad)
         return load(writing: true, mine: true, root: root, now: now)
     }

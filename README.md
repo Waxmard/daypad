@@ -13,7 +13,7 @@ make mac                            # build, install and open Daypad.app, and in
 pad list                            # today's tasks as JSON
 pad add "buy milk #Errands"
 pad tick Errands "buy milk"         # also untick and rm
-make test                           # unit tests in the iPhone simulator
+make test                           # unit and UI tests in the iPhone simulator
 ```
 
 `make mac` needs Xcode, [xcodegen](https://github.com/yonaskolb/XcodeGen) and `TEAM=<Apple team ID>` in `ios/local.mk`. It installs the app in `/Applications` and `pad` in `~/.local/bin`. In the app, press ⌘? to see every shortcut.

@@ -7,6 +7,8 @@ struct AddSheet: View {
     let feel: (SensoryFeedback) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
+    @State private var sub = ""
+    @State private var subs: [String] = []
     @State private var section: String
     @State private var error: String?
     @State private var parent = ""
@@ -14,7 +16,9 @@ struct AddSheet: View {
     @State private var last = false
     @AppStorage("addsLast") private var addsLast = ""
     @FocusState private var focused: Bool
+    @FocusState private var subFocused: Bool
     @Environment(\.prefs) private var prefs
+    @ScaledMetric(relativeTo: .caption2) private var mark: CGFloat = 12
 
     init(groups: [Snapshot.Group], section: String?, list: Bool, feel: @escaping (SensoryFeedback) -> Void) {
         self.groups = groups
@@ -38,6 +42,11 @@ struct AddSheet: View {
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private var kids: [String] {
+        let text = squeeze(sub)
+        return text.isEmpty || subs.contains { $0.lowercased() == text.lowercased() } ? subs : subs + [text]
+    }
+
     private var parents: [Snapshot.Item] {
         groups.flatMap(\.sections).first { $0.name == section }?.parents ?? []
     }
@@ -49,6 +58,30 @@ struct AddSheet: View {
                     TextField(list ? "Item" : "Task", text: $text)
                         .focused($focused)
                         .onSubmit(add)
+                    TextField(list ? "Add detail" : "Add subtask", text: $sub)
+                        .focused($subFocused)
+                        .onSubmit {
+                            if kids.count > subs.count {
+                                feel(.impact(weight: .light))
+                                subs = kids
+                                sub = ""
+                            }
+                            subFocused = true
+                        }
+                    ForEach(subs, id: \.self) { kid in
+                        HStack(spacing: 12) {
+                            Text(kid)
+                            Spacer(minLength: 0)
+                            Button { subs.removeAll { $0 == kid } } label: {
+                                Label("Remove \(kid)", systemImage: "xmark.circle").labelStyle(.iconOnly)
+                                    .dynamicTypeSize(...DynamicTypeSize.accessibility1).swell(10, 8)
+                            }
+                            .swell(-10, -8)
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(Theme.muted)
+                        }
+                        .padding(.leading, 24 * Theme.scale)
+                    }
                     if !parents.isEmpty {
                         Picker("Subtask of", selection: $parent) {
                             Text("None").tag("")
@@ -84,9 +117,9 @@ struct AddSheet: View {
                                         Image(systemName: picked ? "checkmark" : "circle.fill")
                                             .font(Theme.type(.caption2, .bold))
                                             .foregroundStyle(picked ? Theme.fg : prefs.color(s.name))
-                                            .frame(width: 12)
+                                            .frame(width: mark * max(1, Theme.scale * 14 / 18))
                                             .accessibilityHidden(true)
-                                        Text(s.name).font(Theme.type(.subheadline)).lineLimit(1).foregroundStyle(Theme.fg)
+                                        Text(s.name).font(Theme.type(.subheadline)).multilineTextAlignment(.leading).foregroundStyle(Theme.fg)
                                     }
                                     .padding(.horizontal, 12)
                                     .frame(minHeight: 40)
@@ -106,6 +139,7 @@ struct AddSheet: View {
             .spacedRows()
             .paper()
             .sheetSized()
+            .interactiveDismissDisabled(!kids.isEmpty)
             .onChange(of: parents.map(\.label)) { _, labels in
                 if !labels.contains(parent) { parent = "" }
             }
@@ -113,6 +147,9 @@ struct AddSheet: View {
                 parent = parents.contains(where: { $0.label == lastParent }) ? lastParent : ""
             }
             .onChange(of: section) { last = lows.contains(section) }
+            .onChange(of: error) { _, text in
+                if let text { AccessibilityNotification.Announcement(text).post() }
+            }
             .navigationTitle(fixed ? "Add to \(section)" : "Add Task")
             .inlineTitle()
             .toolbar {
@@ -131,12 +168,14 @@ struct AddSheet: View {
         guard !trimmed.isEmpty else { return }
         let request = parent.isEmpty ? Request.add(trimmed, to: section, last: last) : Request.sub(trimmed, under: parent, last: last)
         let task = squeeze(trimmed), home = parent.isEmpty ? section : nil
-        let twin = Pad.Twin(task: task, home: parents.first { $0.label == parent }?.text ?? section)
+        let host = parents.first { $0.label == parent }
+        let twin = Pad.Twin(task: task, home: host?.text ?? section)
+        let more = kids.isEmpty ? nil : (kids: kids, label: host?.child(task) ?? Request.label(task, in: section), home: host?.text ?? section)
         Task {
             do {
                 try await Task.detached {
                     if let home { try Box.refuseBenched(task, in: home) }
-                    _ = try Box.send(request, lost: twin)
+                    _ = try Box.send(request, then: more, lost: twin)
                 }.value
                 if !list { lastParent = parent }
                 if Theme.touch {
@@ -186,6 +225,9 @@ private struct Wrap: Layout {
     }
 
     private func frames(_ subviews: Subviews, _ width: CGFloat) -> [CGRect] {
-        wrapped(subviews.map { $0.sizeThatFits(.unspecified) }, width: width, spacing: 8)
+        wrapped(subviews.map { view in
+            let size = view.sizeThatFits(.unspecified)
+            return size.width > width ? view.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
+        }, width: width, spacing: 8)
     }
 }

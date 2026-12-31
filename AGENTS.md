@@ -8,12 +8,12 @@ Guidance for AI agents working in this repository.
 - `ios/DaypadMac/`: the Mac app's sidebar, text pages for the Tasks page's panes, sections and lists (built on the `swift-vim-mode` package), row keys, in-row typing and shortcut list.
 - `ios/DaypadWidget/`: the iPhone widget.
 - `ios/PadCLI/`: the `pad` command (`list`, `add`, `tick`, `untick`, `rm`).
-- `ios/Shared/`: code shared by all of them. `ios/DaypadTests/`: unit tests.
+- `ios/Shared/`: code shared by all of them. `ios/DaypadTests/`: unit tests. `ios/DaypadUITests/`: iPhone UI tests and the accessibility audit at the largest text size.
 - [docs/sync.md](docs/sync.md): the file layout and how the apps and `pad` start days and merge conflicts. Read it before changing `ios/Shared/Box.swift` or `ios/Shared/Pad.swift`.
 
 ## Commands
 
-- `make test`: run the unit tests in the iPhone simulator. CI runs it on every pull request and push to `main`.
+- `make test`: run the unit and UI tests in the iPhone simulator. CI runs it on every pull request and push to `main`.
 - `make mac`: build, install and open `Daypad.app`, and install `pad`.
 
 ## Build and test
@@ -38,6 +38,7 @@ xcodegen generate >/dev/null && xcodebuild -project Daypad.xcodeproj -scheme Day
 
 - Pass `-disable-sandbox` and `-IDEPackageSupportDisableManifestSandbox=1` on the command line only. Never add them to `ios/project.yml` or a Makefile.
 - Use the simulator only. `make ios` and `make -C ios install` install on a physical iPhone, and `make mac` installs on the owner's Mac. Leave them to the repo owner.
+- After driving the simulator with `axe`, release any held touch, then stop the helper it leaves running: `pkill -f "axe hid-broker --udid <UDID>"`. Exit code 1 means none was running. Do this before you report done.
 - Every new field on `Prefs` in `ios/Shared/Model.swift` must be optional, so existing `prefs.json` files still decode.
 - Daypad has other users. Rex, AeroSpace and Neovim behavior belongs in the owner's own config. Daypad only offers general hooks, such as `daypad://` links and `pad`.
 - Task, section and list screens should match. When you change spacing, text size or row actions on one, change the others too, or say why not.

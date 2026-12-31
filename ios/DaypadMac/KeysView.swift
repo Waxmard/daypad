@@ -60,13 +60,14 @@ struct KeysView: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 290 * Theme.scale), spacing: 24, alignment: .topLeading)], alignment: .leading, spacing: 28) {
             ForEach(groups, id: \.0) { group, rows in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(group).font(Theme.type(.headline)).foregroundStyle(Theme.accent)
+                    Text(group).font(Theme.type(.headline)).foregroundStyle(Theme.accent).accessibilityAddTraits(.isHeader)
                     VStack(alignment: .leading, spacing: 5) {
                         ForEach(rows, id: \.0) { keys, name in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(keys).bold().frame(width: 104 * Theme.scale, alignment: .leading)
                                 Text(name).foregroundStyle(Theme.muted)
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                     .font(Theme.type(.footnote))

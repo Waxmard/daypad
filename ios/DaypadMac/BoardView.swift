@@ -202,7 +202,7 @@ private struct BoardPane: View {
         VStack(alignment: .leading, spacing: 2 * Theme.scale) {
             HStack(spacing: 8 * Theme.scale) {
                 Button { Rows.shared.send(.page("/" + name)) } label: {
-                    Text(name).font(Theme.type(.headline)).foregroundStyle(prefs.color(name)).lineLimit(1)
+                    Text(name).font(Theme.type(.headline)).foregroundStyle(prefs.color(name)).lineLimit(2)
                 }
                 .buttonStyle(.plain)
                 .help("Open \(name)")

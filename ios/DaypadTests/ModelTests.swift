@@ -141,8 +141,8 @@ struct ModelTests {
     }
 
     @Test func renamingMovesTheLabelsOfTheTaskAndItsSubtasks() {
-        let typed = Typed(old: .init(text: "a", done: false, depth: 0, label: "a (S)"), section: "S", text: "b")
-        #expect(["a (S)", "x (S › a)", "y (S › x)", "a (T)"].map(typed.moved) == ["b (S)", "x (S › b)", "y (S › x)", "a (T)"])
+        let typed = Typed(old: .init(text: "a", done: false, depth: 0, label: "a (S)"), text: "b")
+        #expect(["a (S)", "x (S › a)", "y (S › a › x)", "y (S › c › a)", "a (T)"].map(typed.moved) == ["b (S)", "x (S › b)", "y (S › b › x)", "y (S › c › a)", "a (T)"])
     }
 
     @Test func landedFollowsTheTaskOrItsPlace() {
@@ -383,39 +383,39 @@ struct ModelTests {
             .init(text: t, done: false, depth: depth, label: Request.label(t, in: "S", under: under))
         }
         let sec = Snapshot.Section(name: "S", tasks: [
-            item("t", 0), item("a", 1, "t"), item("a1", 2, "a"), item("b", 1, "t"),
+            item("t", 0), item("a", 1, "t"), item("a1", 2, "t › a"), item("b", 1, "t"),
             item("u", 0), item("u1", 1, "u"), item("v", 0),
         ])
         let s = Snapshot(day: "d", groups: [.init(name: "G", sections: [sec])])
         let labels = { (request: String) in s.sent([request]).section("S")?.tasks.map(\.label) ?? [] }
         let rows: [Card?] = sec.cards()
         let a1 = sec.tasks[2], v = sec.tasks[6]
-        #expect(labels(Request.nest(["v (S)"], under: "t (S)")) == ["t (S)", "a (S › t)", "a1 (S › a)", "b (S › t)", "v (S › t)", "u (S)", "u1 (S › u)"])
-        #expect(labels(Request.nest(["u (S)"], under: "a (S › t)")) == ["t (S)", "a (S › t)", "a1 (S › a)", "u (S › a)", "u1 (S › u)", "b (S › t)", "v (S)"])
-        #expect(labels(Request.nest(["a1 (S › a)"], under: "t (S)")) == ["t (S)", "a (S › t)", "b (S › t)", "a1 (S › t)", "u (S)", "u1 (S › u)", "v (S)"])
-        for (label, parent) in [("t (S)", "a1 (S › a)"), ("a (S › t)", "t (S)"), ("v (S)", "v (S)"), ("gone (S)", "t (S)")] {
+        #expect(labels(Request.nest(["v (S)"], under: "t (S)")) == ["t (S)", "a (S › t)", "a1 (S › t › a)", "b (S › t)", "v (S › t)", "u (S)", "u1 (S › u)"])
+        #expect(labels(Request.nest(["u (S)"], under: "a (S › t)")) == ["t (S)", "a (S › t)", "a1 (S › t › a)", "u (S › t › a)", "u1 (S › t › a › u)", "b (S › t)", "v (S)"])
+        #expect(labels(Request.nest(["a1 (S › t › a)"], under: "t (S)")) == ["t (S)", "a (S › t)", "b (S › t)", "a1 (S › t)", "u (S)", "u1 (S › u)", "v (S)"])
+        for (label, parent) in [("t (S)", "a1 (S › t › a)"), ("a (S › t)", "t (S)"), ("v (S)", "v (S)"), ("gone (S)", "t (S)")] {
             #expect(!sec.nests(label, under: parent))
         }
-        #expect(sec.surface("a1 (S › a)") == "promote\na1 (S › a)\na1 (S › t)\n")
+        #expect(sec.surface("a1 (S › t › a)") == "promote\na1 (S › t › a)\na1 (S › t)\n")
         #expect(sec.surface("t (S)") == nil)
         #expect(rows.map { $0?.subs.count } == [3, 1, 0])
         #expect(placed(v, .slot(0), rows, in: sec) == "order\nv (S)\nt (S)\nu (S)\n")
-        #expect(placed(a1, .slot(1), rows, in: sec) == "promote\na1 (S › a)\na1 (S › t)\n")
+        #expect(placed(a1, .slot(1), rows, in: sec) == "promote\na1 (S › t › a)\na1 (S › t)\n")
         let end = placed(a1, .slot(3), rows, in: sec)
-        #expect(end == "promote\na1 (S › a)\na1 (S › t)\n\u{1E}\norder\nt (S)\nu (S)\nv (S)\na1 (S)\n")
+        #expect(end == "promote\na1 (S › t › a)\na1 (S › t)\n\u{1E}\norder\nt (S)\nu (S)\nv (S)\na1 (S)\n")
         #expect(labels(end ?? "") == ["t (S)", "a (S › t)", "b (S › t)", "u (S)", "u1 (S › u)", "v (S)", "a1 (S)"])
         #expect(placed(v, .under("a (S › t)", 1), rows, in: sec) == "nest\na (S › t)\nv (S)\n")
         let first = placed(v, .under("a (S › t)", 0), rows, in: sec)
-        #expect(first == "nest\na (S › t)\nv (S)\n\u{1E}\norder\nv (S › a)\na1 (S › a)\n")
-        #expect(labels(first ?? "") == ["t (S)", "a (S › t)", "v (S › a)", "a1 (S › a)", "b (S › t)", "u (S)", "u1 (S › u)"])
+        #expect(first == "nest\na (S › t)\nv (S)\n\u{1E}\norder\nv (S › t › a)\na1 (S › t › a)\n")
+        #expect(labels(first ?? "") == ["t (S)", "a (S › t)", "v (S › t › a)", "a1 (S › t › a)", "b (S › t)", "u (S)", "u1 (S › u)"])
         #expect(placed(v, .under("v (S)", 0), rows, in: sec) == nil)
         let out = placed(a1, .under("t (S)", 0), rows, in: sec)
-        #expect(out == "nest\nt (S)\na1 (S › a)\n\u{1E}\norder\na1 (S › t)\na (S › t)\nb (S › t)\n")
+        #expect(out == "nest\nt (S)\na1 (S › t › a)\n\u{1E}\norder\na1 (S › t)\na (S › t)\nb (S › t)\n")
         #expect(labels(out ?? "") == ["t (S)", "a1 (S › t)", "a (S › t)", "b (S › t)", "u (S)", "u1 (S › u)", "v (S)"])
         let b = sec.tasks[3]
         let swap = placed(b, .under("t (S)", 0), rows, in: sec)
         #expect(swap == "order\nb (S › t)\na (S › t)\n")
-        #expect(labels(swap ?? "") == ["t (S)", "b (S › t)", "a (S › t)", "a1 (S › a)", "u (S)", "u1 (S › u)", "v (S)"])
+        #expect(labels(swap ?? "") == ["t (S)", "b (S › t)", "a (S › t)", "a1 (S › t › a)", "u (S)", "u1 (S › u)", "v (S)"])
         #expect(placed(b, .under("t (S)", 1), rows, in: sec) == nil)
         #expect(placed(b, .under("t (S)", 2), rows, in: sec) == nil)
         #expect(placed(a1, .under("a (S › t)", 0), rows, in: sec) == nil)
@@ -426,7 +426,7 @@ struct ModelTests {
             .init(text: t, done: false, depth: depth, label: Request.label(t, in: "S", under: under))
         }
         let sec = Snapshot.Section(name: "S", tasks: [
-            item("t", 0), item("a", 1, "t"), item("a1", 2, "a"), item("b", 1, "t"),
+            item("t", 0), item("a", 1, "t"), item("a1", 2, "t › a"), item("b", 1, "t"),
             item("u", 0), item("u1", 1, "u"), item("v", 0),
         ])
         let rows: [Card?] = sec.cards()
@@ -437,9 +437,9 @@ struct ModelTests {
         #expect(drops(v, between: nil, "t (S)", rows, in: sec) == [0: .slot(0)])
         #expect(drops(a1, between: "a (S › t)", "b (S › t)", rows, in: sec) == [1: .under("t (S)", 1), 2: .under("a (S › t)", 0)])
         let nested = previewed(rows, v, .under("t (S)", 0))
-        #expect(nested.map { $0?.subs.map(\.label) } == [["v (S)", "a (S › t)", "a1 (S › a)", "b (S › t)"], ["u1 (S › u)"]])
+        #expect(nested.map { $0?.subs.map(\.label) } == [["v (S)", "a (S › t)", "a1 (S › t › a)", "b (S › t)"], ["u1 (S › u)"]])
         #expect(nested[0]?.subs[0].depth == 1)
-        #expect(previewed(rows, a1, .slot(1)).map { $0?.id } == ["t (S)", "a1 (S › a)", "u (S)", "v (S)"])
+        #expect(previewed(rows, a1, .slot(1)).map { $0?.id } == ["t (S)", "a1 (S › t › a)", "u (S)", "v (S)"])
         #expect(previewed(rows, a1, .slot(1))[0]?.subs.map(\.label) == ["a (S › t)", "b (S › t)"])
         let moved = previewed(rows, t, .slot(3))
         #expect(moved.map { $0?.id } == ["u (S)", "v (S)", "t (S)"])
@@ -522,7 +522,7 @@ struct ModelTests {
             return out
         }
         let sec = Snapshot.Section(name: "S", tasks: [
-            item("t", 0), item("a", 1, "t"), item("a1", 2, "a"), item("b", 1, "t"),
+            item("t", 0), item("a", 1, "t"), item("a1", 2, "t › a"), item("b", 1, "t"),
             item("u", 0), item("u1", 1, "u"), item("v", 0),
         ])
         let s = Snapshot(day: "Dec 3", groups: [.init(name: "Personal", sections: [sec])],
@@ -578,7 +578,7 @@ struct ModelTests {
         }
         let s = Snapshot(day: "d", groups: [.init(name: "G", sections: [
             .init(name: "S", tasks: [
-                item("t", 0, "t (S)"), item("a", 1, "a (S › t)"), item("a1", 2, "a1 (S › a)"),
+                item("t", 0, "t (S)"), item("a", 1, "a (S › t)"), item("a1", 2, "a1 (S › t › a)"),
                 item("b", 1, "b (S › t)"), item("c", 1, "c (S › t)"),
             ]),
             .init(name: "Other", tasks: []),
@@ -605,7 +605,7 @@ struct ModelTests {
         #expect(e.requests() == [
             "rm\nb (S › t)\n",
             "order\nc (S › t)\na (S › t)\n",
-            "rename\na1 (S › a)\na one\n",
+            "rename\na1 (S › t › a)\na one\n",
             "rename\na (S › t)\nA\n",
             "sub\nt (S)\nNew Kid\n",
             "rename\nt (S)\nT two\n",
@@ -615,7 +615,7 @@ struct ModelTests {
         let after = s.sent([Request.batch(e.requests())])
         #expect(after.section("S")?.tasks.isEmpty == true)
         #expect(after.section("Other")?.tasks.map(\.label)
-            == ["T two (Other)", "New Kid (Other › T two)", "c (Other › T two)", "A (Other › T two)", "a one (Other › A)"])
+            == ["T two (Other)", "New Kid (Other › T two)", "c (Other › T two)", "A (Other › T two)", "a one (Other › T two › A)"])
     }
 
     @Test func newSubtasksSaveWhereTheyWereDragged() {
@@ -624,7 +624,7 @@ struct ModelTests {
         }
         let s = Snapshot(day: "d", groups: [.init(name: "G", sections: [
             .init(name: "S", tasks: [
-                item("t", 0, "t (S)"), item("a", 1, "a (S › t)"), item("a1", 2, "a1 (S › a)"),
+                item("t", 0, "t (S)"), item("a", 1, "a (S › t)"), item("a1", 2, "a1 (S › t › a)"),
                 item("b", 1, "b (S › t)"), item("c", 1, "c (S › t)"),
             ]),
         ])])
@@ -681,19 +681,19 @@ struct ModelTests {
             .init(text: t, done: false, depth: depth, label: label)
         }
         let s = Snapshot(day: "d", groups: [.init(name: "G", sections: [.init(name: "S", tasks: [
-            item("t", 0, "t (S)"), item("a", 1, "a (S › t)"), item("a1", 2, "a1 (S › a)"),
+            item("t", 0, "t (S)"), item("a", 1, "a (S › t)"), item("a1", 2, "a1 (S › t › a)"),
             item("b", 1, "b (S › t)"), item("c", 1, "c (S › t)"),
         ])])])
         func labels(_ snap: Snapshot) -> [String] { snap.section("S")?.tasks.map(\.label) ?? [] }
-        #expect(labels(s.sent([Request.promote(["a1 (S › a)"])]))
+        #expect(labels(s.sent([Request.promote(["a1 (S › t › a)"])]))
             == ["t (S)", "a (S › t)", "a1 (S › t)", "b (S › t)", "c (S › t)"])
         #expect(s.sent([Request.promote(["t (S)"])]) == s.sent([]))
         var e = Edit("t (S)", in: s)!
         e.promote(e.subs[1].id)
-        #expect(e.requests() == ["promote\na1 (S › a)\n"])
+        #expect(e.requests() == ["promote\na1 (S › t › a)\n"])
         #expect(e.subs.map(\.item.label) == ["a (S › t)", "a1 (S › t)", "b (S › t)", "c (S › t)"])
         e.remove(e.subs[1].id)
-        #expect(e.requests() == ["promote\na1 (S › a)\n", "rm\na1 (S › t)\n"])
+        #expect(e.requests() == ["promote\na1 (S › t › a)\n", "rm\na1 (S › t)\n"])
         var o = Edit("t (S)", in: s)!
         o.subs[0].text = "A"
         o.promote(o.subs[0].id)
@@ -733,8 +733,8 @@ struct ModelTests {
             .init(text: t, done: done, depth: depth, label: Request.label(t, in: "S", under: under))
         }
         let s = Snapshot(day: "d", groups: [.init(name: "G", sections: [.init(name: "S", tasks: [
-            item("t", 0, ""), item("a", 1, "t"), item("a1", 2, "a", done: true), item("a2", 2, "a"),
-            item("a3", 3, "a2"), item("b", 1, "t"),
+            item("t", 0, ""), item("a", 1, "t"), item("a1", 2, "t › a", done: true), item("a2", 2, "t › a"),
+            item("a3", 3, "t › a › a2"), item("b", 1, "t"),
         ])])])
         var e = Edit("t (S)", in: s)!
         let a = e.subs[0].id
@@ -742,12 +742,44 @@ struct ModelTests {
         #expect(e.open(under: e.subs[4].id).isEmpty)
         var only = e
         only.tick(a, all: false)
-        #expect(only.requests() == ["promote\na2 (S › a)\n", "tick\na (S › t)\n"])
+        #expect(only.requests() == ["promote\na2 (S › t › a)\n", "tick\na (S › t)\n"])
         #expect(only.subs.map { "\($0.text) \($0.item.depth)" } == ["a 1", "a1 2", "a2 1", "a3 2", "b 1"])
         e.tick(a, all: true)
-        #expect(e.requests() == ["tick\na (S › t)\n", "tick\na2 (S › a)\n", "tick\na3 (S › a2)\n"])
+        #expect(e.requests() == ["tick\na (S › t)\n", "tick\na2 (S › t › a)\n", "tick\na3 (S › t › a › a2)\n"])
         #expect(s.sent([Request.tick("t (S)\na (S › t)\nb (S › t)")]).section("S")?.tasks.map(\.done)
             == [true, true, true, false, false, true])
+    }
+
+    @Test func movingABranchKeepsEditsToEverythingBelowIt() {
+        let pad = "# D\n## S #work\n- [ ] t\n  - [ ] a\n    - [ ] a1\n      - [ ] a2\n  - [ ] b\n    - [ ] c\n"
+        let s = Pad.snapshot(Pad.Files(pad: pad))
+        func saved(_ e: Edit) -> [String] {
+            s.sent([Request.batch(e.requests())]).section("S")?.tasks.map { "\($0.depth) \($0.text) \($0.done)" } ?? []
+        }
+        func change(_ e: inout Edit) {
+            let at = e.subs.firstIndex { $0.text == "a2" }!
+            e.subs[at].item.done = true
+            e.subs[at].text = "A2"
+            e.add("n", under: e.subs[at].id)
+            e.title = "T"
+        }
+        var nested = Edit("t (S)", in: s)!
+        nested.nest(nested.subs[3].id)
+        nested.move([3], to: 1)
+        change(&nested)
+        #expect(saved(nested) == ["0 T false", "1 a false", "2 b false", "3 c false", "2 a1 false", "3 A2 true", "4 n false"])
+        var raised = Edit("t (S)", in: s)!
+        raised.promote(raised.subs[1].id)
+        change(&raised)
+        #expect(saved(raised) == ["0 T false", "1 a false", "1 a1 false", "2 A2 true", "3 n false", "1 b false", "2 c false"])
+        var out = Edit("t (S)", in: s)!
+        change(&out)
+        out.promote(out.subs[0].id)
+        #expect(saved(out) == ["0 T false", "1 b false", "2 c false", "0 a false", "1 a1 false", "2 A2 true", "3 n false"])
+        var deep = Edit("a (S › t)", in: s)!
+        deep.promote(deep.subs[1].id)
+        deep.subs[1].text = "A2"
+        #expect(saved(deep) == ["0 t false", "1 a false", "2 a1 false", "2 A2 false", "1 b false", "2 c false"])
     }
 
     @Test func subtasksMoveBetweenGroups() {
@@ -755,7 +787,7 @@ struct ModelTests {
             .init(text: t, done: false, depth: depth, label: Request.label(t, in: "S", under: under))
         }
         let s = Snapshot(day: "d", groups: [.init(name: "G", sections: [.init(name: "S", tasks: [
-            item("t", 0, ""), item("a", 1, "t"), item("a1", 2, "a"), item("a2", 2, "a"), item("b", 1, "t"), item("c", 1, "t"),
+            item("t", 0, ""), item("a", 1, "t"), item("a1", 2, "t › a"), item("a2", 2, "t › a"), item("b", 1, "t"), item("c", 1, "t"),
         ])])])
         func rows(_ e: Edit) -> [String] { e.subs.map { "\($0.text) \($0.item.depth)" } }
         func saved(_ e: Edit) -> [String] {
@@ -764,19 +796,19 @@ struct ModelTests {
         var keep = Edit("t (S)", in: s)!
         keep.move([1], to: 3)
         #expect(rows(keep) == ["a 1", "a2 2", "a1 2", "b 1", "c 1"])
-        #expect(keep.requests() == ["order\na2 (S › a)\na1 (S › a)\n"])
+        #expect(keep.requests() == ["order\na2 (S › t › a)\na1 (S › t › a)\n"])
         keep.move([3], to: 0)
         keep.move([0], to: 4)
         #expect(rows(keep) == ["a 1", "a2 2", "a1 2", "b 1", "c 1"])
         var out = Edit("t (S)", in: s)!
         out.move([1], to: 4)
         #expect(rows(out) == ["a 1", "a2 2", "b 1", "a1 1", "c 1"])
-        #expect(out.requests() == ["nest\nt (S)\na1 (S › a)\n", "order\na (S › t)\nb (S › t)\na1 (S › t)\nc (S › t)\n"])
+        #expect(out.requests() == ["nest\nt (S)\na1 (S › t › a)\n", "order\na (S › t)\nb (S › t)\na1 (S › t)\nc (S › t)\n"])
         #expect(saved(out) == rows(out))
         var into = Edit("t (S)", in: s)!
         into.move([4], to: 2)
         #expect(rows(into) == ["a 1", "a1 2", "c 2", "a2 2", "b 1"])
-        #expect(into.requests() == ["nest\na (S › t)\nc (S › t)\n", "order\na1 (S › a)\nc (S › a)\na2 (S › a)\n"])
+        #expect(into.requests() == ["nest\na (S › t)\nc (S › t)\n", "order\na1 (S › t › a)\nc (S › t › a)\na2 (S › t › a)\n"])
         #expect(saved(into) == rows(into))
         var n = Edit("t (S)", in: s)!
         #expect(n.host(n.subs[0].id) == nil)
@@ -788,7 +820,7 @@ struct ModelTests {
         n.add("KID", under: n.subs[3].id)
         n.add("top")
         #expect(rows(n) == ["top 1", "a 1", "a1 2", "a2 2", "b 2", "kid 3", "grand 4", "c 1"])
-        #expect(n.requests() == ["nest\na (S › t)\nb (S › t)\n", "sub\nt (S)\ntop\n", "sub\nb (S › a)\nkid\n", "sub\nkid (S › b)\ngrand\n"])
+        #expect(n.requests() == ["nest\na (S › t)\nb (S › t)\n", "sub\nt (S)\ntop\n", "sub\nb (S › t › a)\nkid\n", "sub\nkid (S › t › a › b)\ngrand\n"])
         #expect(saved(n) == rows(n))
         #expect(n.host(n.subs[1].id) == nil)
         var gone = Edit("t (S)", in: s)!

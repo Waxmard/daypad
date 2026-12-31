@@ -23,7 +23,6 @@ struct TaskRow: Equatable {
     let id: String
     let item: Snapshot.Item
     let card: String
-    var section = ""
     var spot: Day.Spot?
 
     var prefix: String { String(id.dropLast(item.label.count)) }
@@ -183,7 +182,7 @@ func landed(_ id: String?, _ old: [TaskRow], _ new: [TaskRow]) -> String? {
         text = row.item.text
         after = nil
         turn += 1
-        typing = Typed(old: row.item, section: row.section, spot: row.spot)
+        typing = Typed(old: row.item, spot: row.spot)
         pick(row.id)
     }
 

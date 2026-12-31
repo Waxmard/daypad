@@ -18,6 +18,7 @@ struct TaskLines: View {
                 } else {
                     Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
                         .font(Theme.type(.title3)).foregroundStyle(Theme.muted)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .accessibilityLabel(item.done ? "Finished" : "Open")
                 }
                 let text = Text(Rows.shared.shown(item, id)).foregroundStyle(item.done == done ? Theme.fg : Theme.muted)
@@ -65,13 +66,14 @@ struct DoneView: View {
         }
         let rows = shown.flatMap { d in
             d.sections.flatMap { s in
-                items(d, s).map { TaskRow(id: d.id + "\n" + $0.label, item: $0, card: d.id + "\n" + s.name, section: s.name, spot: d.spot) }
+                items(d, s).map { TaskRow(id: d.id + "\n" + $0.label, item: $0, card: d.id + "\n" + s.name, spot: d.spot) }
             }
         }
         Group {
             if shown.isEmpty {
                 ContentUnavailableView("Nothing finished", systemImage: "checkmark.circle",
                                        description: Text("Finished tasks appear here."))
+                    .fitted()
             } else {
                 ScrollViewReader { proxy in
                     List(shown) { d in
@@ -118,6 +120,7 @@ struct DoneView: View {
             } label: {
                 Label("Day", systemImage: day == nil ? "calendar" : "calendar.badge.checkmark")
             }
+            .accessibilityValue(days.first { $0.id == day }.map(title) ?? "All days")
         }
     }
 

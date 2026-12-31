@@ -102,7 +102,7 @@ private struct ShortcutsRow: View {
             Button { Rows.shared.send(.keys) } label: {
                 HStack(spacing: 8 * Theme.scale) {
                     Image(systemName: "keyboard").sized()
-                    Text("Keyboard Shortcuts").sized().lineLimit(1)
+                    Text("Keyboard Shortcuts").sized().lineLimit(2)
                     Spacer(minLength: 0)
                     Text("⌘?").sized()
                 }
@@ -241,14 +241,14 @@ struct MainView<Detail: View>: View {
     private func toggle() {
         guard columns != .detailOnly else { return enterSidebar() }
         let window = NSApp.mainWindow, finding = window?.firstResponder === FinderText.shared, inside = window?.inSidebar == true
-        withAnimation { columns = .detailOnly }
+        withAnimation(Theme.motion(.default)) { columns = .detailOnly }
         if finding { leave() } else if inside { window?.leaveSidebar() }
     }
 
     private func enterSidebar() {
         guard let window = NSApp.mainWindow, columns == .detailOnly || !window.inSidebar else { return }
         Rows.shared.park()
-        withAnimation { columns = .all }
+        withAnimation(Theme.motion(.default)) { columns = .all }
         let pages = pages(query)
         if !pages.contains(selection ?? "") { selection = pages.first }
         Task { @MainActor in
@@ -307,14 +307,23 @@ struct MainView<Detail: View>: View {
     @ViewBuilder private func group(_ title: String, _ sections: [Snapshot.Section]) -> some View {
         if !sections.isEmpty {
             Section {
-                ForEach(sections) { section in row(section).tag("/" + section.name) }
-                    .onMove(perform: query.isEmpty ? arrange.map { arrange in
-                        { from, to in
-                            var names = sections.map(\.name)
-                            names.move(fromOffsets: from, toOffset: to)
-                            if names != sections.map(\.name) { arrange(names) }
+                ForEach(sections) { section in
+                    row(section)
+                        .accessibilityActions {
+                            if let arrange, query.isEmpty {
+                                Button("Move Earlier") { shift(section.name, -1, in: sections.map(\.name), arrange) }
+                                Button("Move Later") { shift(section.name, 1, in: sections.map(\.name), arrange) }
+                            }
                         }
-                    } : nil)
+                        .tag("/" + section.name)
+                }
+                .onMove(perform: query.isEmpty ? arrange.map { arrange in
+                    { from, to in
+                        var names = sections.map(\.name)
+                        names.move(fromOffsets: from, toOffset: to)
+                        if names != sections.map(\.name) { arrange(names) }
+                    }
+                } : nil)
             } header: {
                 HStack {
                     Text(title).font(Theme.type(.subheadline, .semibold)).layoutPriority(1)
@@ -325,6 +334,13 @@ struct MainView<Detail: View>: View {
                 }
             }
         }
+    }
+
+    private func shift(_ name: String, _ by: Int, in names: [String], _ arrange: ([String]) -> Void) {
+        guard let at = names.firstIndex(of: name), names.indices.contains(at + by) else { return }
+        var names = names
+        names.swapAt(at, at + by)
+        arrange(names)
     }
 
     private func lit(_ name: String) -> AttributedString {
@@ -343,7 +359,7 @@ struct MainView<Detail: View>: View {
             if !list {
                 Circle().fill(prefs.color(section.name)).frame(width: 10 * Theme.scale, height: 10 * Theme.scale)
             }
-            Text(lit(section.name)).sized().lineLimit(1).contentTransition(.identity)
+            Text(lit(section.name)).sized().lineLimit(2).contentTransition(.identity)
             Spacer(minLength: 0)
             Text("\(count)").sized().foregroundStyle(Theme.muted)
         }

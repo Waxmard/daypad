@@ -48,6 +48,15 @@ enum Outline {
         return (indent, nil, body)
     }
 
+    static func spoken(_ line: String) -> String {
+        if line == divider { return "    Bench    " }
+        guard let task = item(line) else { return line }
+        let lead = String(repeating: " ", count: task.indent)
+        guard let box = task.box else { return lead + "  " + task.text }
+        guard box == " " || box == "x" else { return line }
+        return String((lead + (box == " " ? "Open, " : "Done, ") + task.text).prefix(line.count))
+    }
+
     static func folds(_ lines: [String]) -> [Fold] {
         var path: [(indent: Int, key: String)] = [], seen: [String: Int] = [:]
         return lines.indices.compactMap { row -> Fold? in
@@ -178,8 +187,12 @@ enum Outline {
     static func label(_ lines: [String], _ row: Int, _ section: String) -> String? {
         guard let own = task(lines[row]) else { return nil }
         let start = lines[..<row].lastIndex(of: divider) ?? 0
-        let parent = lines[start..<row].reversed().lazy.compactMap(task).first { $0.depth < own.depth }
-        return Request.label(own.text, in: section, under: parent?.text ?? "")
+        var depth = own.depth, path: [String] = []
+        for up in lines[start..<row].reversed().lazy.compactMap(task) where up.depth < depth {
+            path.append(up.text)
+            depth = up.depth
+        }
+        return Request.label(own.text, in: section, under: path.reversed().joined(separator: Request.arrow))
     }
 
     private static func indent(_ line: String) -> Int { line.prefix { $0 == " " }.count }

@@ -12,6 +12,9 @@ enum Pad {
         var done: Bool
         var depth: Int
         var parent: String
+        var path = ""
+
+        private enum CodingKeys: String, CodingKey { case text, done, depth, parent }
     }
 
     struct Section: Equatable, Encodable {
@@ -94,13 +97,14 @@ enum Pad {
 
     private static func tasks(_ lines: [String], _ head: Int, _ stop: Int) -> [Row] {
         var out: [Row] = []
-        var stack: [(depth: Int, text: String)] = []
+        var stack: [(depth: Int, text: String, path: String)] = []
         for i in stride(from: head + 1, to: stop, by: 1) {
             guard let m = lines[i].wholeMatch(of: taskLine) else { continue }
             let depth = m.1.unicodeScalars.count / 2, text = strip(m.3)
             while let last = stack.last, last.depth >= depth { stack.removeLast() }
-            out.append((i, Task(text: text, done: m.2 == "x", depth: depth, parent: stack.last?.text ?? "")))
-            stack.append((depth, text))
+            let path = stack.last?.path ?? ""
+            out.append((i, Task(text: text, done: m.2 == "x", depth: depth, parent: stack.last?.text ?? "", path: path)))
+            stack.append((depth, text, path.isEmpty ? text : path + Request.arrow + text))
         }
         return out
     }
@@ -110,7 +114,7 @@ enum Pad {
     }
 
     private static func labelOf(_ section: String, _ t: Task) -> String {
-        Request.label(t.text, in: section, under: t.parent)
+        Request.label(t.text, in: section, under: t.path)
     }
 
     private static func parse(_ lines: [String], _ start: Int, _ end: Int) -> (day: String, sections: [Section]) {

@@ -14,7 +14,9 @@ import VimMode
         let mine: Pad.Page?
     }
 
-    private(set) var error: String?
+    private(set) var error: String? {
+        didSet { if let error, error != oldValue { AccessibilityNotification.Announcement(error).post() } }
+    }
     private(set) var height: CGFloat = 0
     @ObservationIgnored let text = PadText(frame: NSRect(x: 0, y: 0, width: 640, height: 480))
     @ObservationIgnored let view = NSView()
