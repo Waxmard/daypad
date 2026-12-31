@@ -61,9 +61,11 @@ struct AddSheet: View {
                     TextField(list ? "Add detail" : "Add subtask", text: $sub)
                         .focused($subFocused)
                         .onSubmit {
-                            if kids.count > subs.count { feel(.impact(weight: .light)) }
-                            subs = kids
-                            sub = ""
+                            if kids.count > subs.count {
+                                feel(.impact(weight: .light))
+                                subs = kids
+                                sub = ""
+                            }
                             subFocused = true
                         }
                     ForEach(subs, id: \.self) { kid in
