@@ -55,6 +55,7 @@ final class PadText: VimTextView, NSLayoutManagerDelegate {
     }
 
     override func accessibilityValue() -> String? { spoken }
+    override func setAccessibilityValue(_ value: Any?) {}
     override func accessibilityString(for range: NSRange) -> String? { spoken(range) }
     override func accessibilitySelectedText() -> String? { spoken(selectedRange()) }
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {

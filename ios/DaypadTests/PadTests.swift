@@ -942,14 +942,31 @@ struct BoxTests {
         try put(day, pad, in: root)
         let twin = Pad.Twin(task: "buy milk", home: "Errands")
         #expect(throws: Pad.Twin.self) {
-            try Box.send(Request.add("buy milk", to: "Errands"), then: Request.sub("x", under: "buy milk (Errands)"), root: root, now: now, lost: twin)
+            try Box.send(Request.add("buy milk", to: "Errands"), then: (["x"], "buy milk (Errands)", "Errands"), root: root, now: now, lost: twin)
         }
         #expect(text(pad, in: root) == day)
-        _ = try Box.send(Request.add("eggs", to: "Errands"), then: Request.sub("brown\ndozen", under: "eggs (Errands)", last: true), root: root, now: now, lost: twin)
+        _ = try Box.send(Request.add("eggs", to: "Errands"), then: (["brown", "dozen"], "eggs (Errands)", "Errands"), root: root, now: now, lost: twin)
         _ = try Box.send(Request.sub("Bread", under: "Buy milk (Errands)", last: true),
-                         then: Request.sub("rye", under: "Bread (Errands › Buy milk)", last: true), root: root, now: now, lost: twin)
+                         then: (["rye"], "Bread (Errands › Buy milk)", "Buy milk"), root: root, now: now, lost: twin)
         #expect(text(pad, in: root) == head
             + "- [ ] eggs\n  - [ ] brown\n  - [ ] dozen\n- [x] Buy milk\n  - [ ] oat\n  - [ ] Bread\n    - [ ] rye\n")
+    }
+
+    @Test func addingSubtasksWhereTheHomeIsGoneSavesNothing() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let now = on(2026, 12, 4), day = "# Dec 4\n## Errands #personal\n- [ ] a\n", lists = "# Lists\n## Gym\n- Legs\n"
+        try put(day, pad, in: root)
+        try put(lists, "lists.md", in: root)
+        #expect(throws: Pad.Lost.self) {
+            try Box.send(Request.add("Plant", to: "Garden"), then: (["Soil"], "Plant (Garden)", "Garden"), root: root, now: now)
+        }
+        #expect(throws: Pad.Lost.self) {
+            try Box.send(Request.sub("Plant", under: "Beds (Errands)"), then: (["Soil"], "Plant (Errands › Beds)", "Beds"), root: root, now: now)
+        }
+        #expect(text(pad, in: root) == day)
+        _ = try Box.send(Request.add("Arms", to: "Gym"), then: (["Curls"], "Arms (Gym)", "Gym"), root: root, now: now)
+        #expect(text("lists.md", in: root) == "# Lists\n## Gym\n- Arms\n  - Curls\n- Legs\n")
     }
 
     @Test func addingABenchedTaskIsRefused() throws {
