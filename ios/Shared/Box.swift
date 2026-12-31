@@ -74,7 +74,8 @@ enum Box {
     }
 
     static func send(
-        _ request: String, item: Snapshot.Item? = nil, task: Snapshot.Item? = nil, root: URL? = root(), now: Date = .now, lost: Error? = nil
+        _ request: String, then more: String? = nil, item: Snapshot.Item? = nil, task: Snapshot.Item? = nil,
+        root: URL? = root(), now: Date = .now, lost: Error? = nil
     ) throws -> State {
         guard let root else { throw CocoaError(.fileNoSuchFile) }
         lock.lock()
@@ -83,8 +84,9 @@ enum Box {
         guard let pad = pads(root).last, let text = read(pad) else { throw CocoaError(.fileNoSuchFile) }
         let was = try files(root, text)
         if let task, try !Pad.has(was, task.label) { throw Pad.Lost(task: task.text) }
-        let new = try item.map { try Pad.patch(was, $0, request) } ?? Pad.apply(request, to: was)
-        if new == was, let lost { throw lost }
+        let added = try item.map { try Pad.patch(was, $0, request) } ?? Pad.apply(request, to: was)
+        if added == was, let lost { throw lost }
+        let new = more.map { Pad.apply($0, to: added) } ?? added
         try store(new, was: was, root: root, pad: pad)
         return load(writing: true, mine: true, root: root, now: now)
     }

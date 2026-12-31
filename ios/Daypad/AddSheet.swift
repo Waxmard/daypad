@@ -7,6 +7,8 @@ struct AddSheet: View {
     let feel: (SensoryFeedback) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
+    @State private var sub = ""
+    @State private var subs: [String] = []
     @State private var section: String
     @State private var error: String?
     @State private var parent = ""
@@ -14,6 +16,7 @@ struct AddSheet: View {
     @State private var last = false
     @AppStorage("addsLast") private var addsLast = ""
     @FocusState private var focused: Bool
+    @FocusState private var subFocused: Bool
     @Environment(\.prefs) private var prefs
     @ScaledMetric(relativeTo: .caption2) private var mark: CGFloat = 12
 
@@ -39,6 +42,11 @@ struct AddSheet: View {
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private var kids: [String] {
+        let text = squeeze(sub)
+        return text.isEmpty || subs.contains { $0.lowercased() == text.lowercased() } ? subs : subs + [text]
+    }
+
     private var parents: [Snapshot.Item] {
         groups.flatMap(\.sections).first { $0.name == section }?.parents ?? []
     }
@@ -50,6 +58,28 @@ struct AddSheet: View {
                     TextField(list ? "Item" : "Task", text: $text)
                         .focused($focused)
                         .onSubmit(add)
+                    TextField(list ? "Add detail" : "Add subtask", text: $sub)
+                        .focused($subFocused)
+                        .onSubmit {
+                            if kids.count > subs.count { feel(.impact(weight: .light)) }
+                            subs = kids
+                            sub = ""
+                            subFocused = true
+                        }
+                    ForEach(subs, id: \.self) { kid in
+                        HStack(spacing: 12) {
+                            Text(kid)
+                            Spacer(minLength: 0)
+                            Button { subs.removeAll { $0 == kid } } label: {
+                                Label("Remove \(kid)", systemImage: "xmark.circle").labelStyle(.iconOnly)
+                                    .dynamicTypeSize(...DynamicTypeSize.accessibility1).swell(10, 8)
+                            }
+                            .swell(-10, -8)
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(Theme.muted)
+                        }
+                        .padding(.leading, 24 * Theme.scale)
+                    }
                     if !parents.isEmpty {
                         Picker("Subtask of", selection: $parent) {
                             Text("None").tag("")
@@ -107,6 +137,7 @@ struct AddSheet: View {
             .spacedRows()
             .paper()
             .sheetSized()
+            .interactiveDismissDisabled(!kids.isEmpty)
             .onChange(of: parents.map(\.label)) { _, labels in
                 if !labels.contains(parent) { parent = "" }
             }
@@ -135,12 +166,14 @@ struct AddSheet: View {
         guard !trimmed.isEmpty else { return }
         let request = parent.isEmpty ? Request.add(trimmed, to: section, last: last) : Request.sub(trimmed, under: parent, last: last)
         let task = squeeze(trimmed), home = parent.isEmpty ? section : nil
-        let twin = Pad.Twin(task: task, home: parents.first { $0.label == parent }?.text ?? section)
+        let host = parents.first { $0.label == parent }?.text
+        let twin = Pad.Twin(task: task, home: host ?? section)
+        let more = kids.isEmpty ? nil : Request.sub(kids.joined(separator: "\n"), under: Request.label(task, in: section, under: host ?? ""), last: true)
         Task {
             do {
                 try await Task.detached {
                     if let home { try Box.refuseBenched(task, in: home) }
-                    _ = try Box.send(request, lost: twin)
+                    _ = try Box.send(request, then: more, lost: twin)
                 }.value
                 if !list { lastParent = parent }
                 if Theme.touch {

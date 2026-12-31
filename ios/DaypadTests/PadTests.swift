@@ -934,6 +934,24 @@ struct BoxTests {
         #expect(text(pad, in: root)?.contains("- [ ] eggs\n") == true)
     }
 
+    @Test func addingATaskWithSubtasksSavesThemTogether() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let now = on(2026, 12, 4), head = "# Dec 4\n## Errands #personal\n"
+        let day = head + "- [x] Buy milk\n  - [ ] oat\n"
+        try put(day, pad, in: root)
+        let twin = Pad.Twin(task: "buy milk", home: "Errands")
+        #expect(throws: Pad.Twin.self) {
+            try Box.send(Request.add("buy milk", to: "Errands"), then: Request.sub("x", under: "buy milk (Errands)"), root: root, now: now, lost: twin)
+        }
+        #expect(text(pad, in: root) == day)
+        _ = try Box.send(Request.add("eggs", to: "Errands"), then: Request.sub("brown\ndozen", under: "eggs (Errands)", last: true), root: root, now: now, lost: twin)
+        _ = try Box.send(Request.sub("Bread", under: "Buy milk (Errands)", last: true),
+                         then: Request.sub("rye", under: "Bread (Errands › Buy milk)", last: true), root: root, now: now, lost: twin)
+        #expect(text(pad, in: root) == head
+            + "- [ ] eggs\n  - [ ] brown\n  - [ ] dozen\n- [x] Buy milk\n  - [ ] oat\n  - [ ] Bread\n    - [ ] rye\n")
+    }
+
     @Test func addingABenchedTaskIsRefused() throws {
         let root = try folder()
         defer { try? FileManager.default.removeItem(at: root) }
